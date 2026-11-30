@@ -150,8 +150,6 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
 
 ## 최근 변경 이력
 
-- 2026-11-30 feat(instagram): 릴스 Mia 3화 「Behind」(수 12/2 큐, 자동 제작) — 예약 실행은 iOS 시뮬레이터 탭 도구가 막혀 앱 녹화를 Android 에뮬레이터(adb)로, 검토 3회째 통과
-- 2026-11-28 feat(instagram): 릴스 사가랴·엘리사벳(월 11/30 큐, 자동 제작 첫 편) — VENI EMMANUEL, 검토 3회째 통과
+- 2026-11-30 릴스 Mia 3화(수 12/2 큐) — 예약 실행은 앱 녹화를 Android 에뮬레이터로(README)
 - 2026-11-26 feat(instagram): 릴스 자동 제작 — 매일 13:00 예약 작업 + 30시간 전 launchd 대비, 텔레그램 피드백 → `add --replace`, 「올려」 승인해야 게시(`AUTO.md`), 빈 슬롯 알림 오기록 버그 수정
-- 2026-11-26 feat(instagram): 릴스 찬송가 링카르트(금 11/27 큐) — 바흐 BWV 386 화음, 가사 자막을 그 줄 선율에, 사실은 NDB·연대기로(찬송은 역병 전), 검토 3회째 통과. 사용자 「너무 어두침침」 → REVIEW S4
 - 그 이전 이력은 git history 로 넘김(`git log --until=2026-11-25`, #101 은 「지금 상태」 첫 문단)
