@@ -151,7 +151,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
-| 12/2 수 | Mia 3화 Behind | Q | Feeling behind tonight? Tell Him. Your times are in His hand, not on their timeline. | Mia 가 왼쪽 창밖을 봄, 저녁 창가 |
+| 12/2 수 | Mia 3화 Behind | Q | Feeling behind tonight? Tell Him. Your times are in His hand, not on their timeline. | Mia 가 새잎 난 화분에 물을 주며 내려다보고 웃음, 아침 창가 |
 | 11/30 월 | 사가랴와 엘리사벳 | Q | Still waiting on a prayer? Waiting doesn't mean you've been forgotten. | 아기를 안은 노부부가 왼쪽을 봄, 새벽 하늘 |
 | 11/27 금 | 찬송가 링카르트 | Q | Hard year? You don't have to pretend it wasn't. God is still yours today. | 인물 없는 독일 마을·교회 첨탑, 노을 |
 | 11/25 수 | Mia 2화 Thanksgiving eve | Q | Dreading this week's dinner? Tell Him first. You won't walk in alone. | Mia 가 손 흔듦, 집 앞 저녁 |
