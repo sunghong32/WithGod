@@ -6,8 +6,8 @@
 
 자동 제작(사용자 결정 2026-11-26 "예정된 릴스는 다 일정으로 잡아 그 시간에 시작, 놓쳐서 못 올리는 일 없게"):
 데스크 앱 예약 작업이 매일 13:00(KST)에 `next --claim` 으로 72시간 안의 빈 슬롯 하나를 맡아 AUTO.md 대로 만들고 큐에 넣는다
-(미리보기가 텔레그램으로 가고, 사용자가 답장으로 고칠 점을 주면 고쳐 `add --replace`).
-**승인해야 올라간다(사용자 11/26 "막 올리긴 싫다")** — 텔레그램 「올려」 → `approve`. 승인 전이면 게시 24·6시간 전에 승인을 청하고,
+(다 만든 편은 Claude 로 알린다 — 사용자 12/1 "텔레그램 말고 클로드로". 사용자가 고칠 점을 주면 고쳐 `add --replace`).
+**승인해야 올라간다(사용자 11/26 "막 올리긴 싫다")** — 「올려」 → `approve`. 승인 전이면 게시 24·6시간 전에 승인을 청하고,
 게시 시각까지 승인이 없으면 올리지 않고 알린 뒤 기다린다(승인이 늦게 오면 그때 바로 올린다).
 앱이 꺼져 있어 게시 30시간 전에도 비어 있으면 이 launchd 가 `claude -p` 로 직접 제작을 띄우고, 24시간 전에도 비어 있으면 알린다.
 
@@ -25,7 +25,7 @@
 
     python3 reel_queue.py add <폴더> --title "한나" [--format hymn] [--slot 2026-11-18 | --at 2026-11-17T12:30+09:00 | --now]
     python3 reel_queue.py status          # 앞으로의 슬롯·편성표 주제·큐
-    python3 reel_queue.py preview <폴더>   # 텔레그램으로 영상 미리보기(add 도 넣을 때 자동으로 보낸다)
+    python3 reel_queue.py show [날짜]      # Claude 로 보여 줄 알림 블록(add 도 넣을 때 찍는다) → 보여 준 뒤 `shown <날짜>`
     python3 reel_queue.py run             # launchd 가 부름(손으로 불러도 안전 — 같은 편을 두 번 올리지 않는다)
     python3 reel_queue.py install         # bin/ 에 복사하고 launchd 등록(코드·편성표를 고친 뒤 다시 부른다)
 
@@ -45,7 +45,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -92,7 +91,7 @@ MAKE_LOG = Path.home() / "Library/Logs/withgod-ig-reel-make.log"
 FAIL_NOTIFY_EVERY = timedelta(hours=1)
 REQUIRED = ("reel.mp4", "cover.jpg", "caption.txt")
 # 메시지 한 줄 + 한국어 줄거리 + 대본(REVIEW.md 틀). 새 서브에이전트 검토를 통과해야 「검토: 통과 …」 줄을 적고 큐에 넣는다.
-# 텔레그램 미리보기 뒤에 「## 대본」 앞까지를 보낸다 — 사용자가 스토리를 알고 보도록(11/20).
+# 미리보기와 함께 「## 대본」 앞까지를 보여 준다 — 사용자가 스토리를 알고 보도록(11/20).
 STORY = "story.md"
 HASHTAG_MAX = 5
 MAKE_HINT = "자동 제작이 결과를 못 냈습니다(로그 ~/Library/Logs/withgod-ig-reel-make.log). 답장으로 「다음 릴스 만들어줘」라고 하면 backend/instagram/reels/AUTO.md 대로 만듭니다."
@@ -138,38 +137,24 @@ def tg_env() -> tuple[str, list[str]]:
     return env.get("TELEGRAM_BOT_TOKEN", ""), [i.strip() for i in ids.split(",") if i.strip()]
 
 
-TG_VIDEO_MAX = 49 * 1024 * 1024  # 텔레그램 봇 sendVideo 상한 50MB
+PREVIEW_MAX = 49 * 1024 * 1024  # 이보다 크면(성화 편은 캔버스 결 때문에 100MB 안팎) 720p 미리보기를 따로 만든다
 
 
-def send_video(video: Path, caption: str) -> bool:
-    """텔레그램 sendVideo(50MB 까지). 토큰이 프로세스 목록에 보이지 않게 curl 설정을 표준 입력으로 준다.
-    더 크면(성화 편은 캔버스 결 때문에 100MB 안팎) 720p 미리보기로 줄여 보낸다 — 게시하는 원본은 그대로."""
-    try:
-        token, chats = tg_env()
-        if not token or not chats:
-            return False
-        with tempfile.TemporaryDirectory() as tmp:
-            if video.stat().st_size > TG_VIDEO_MAX:
-                small = Path(tmp) / "preview.mp4"
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", "scale=720:-2",
-                                "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-c:a", "aac", "-b:a", "128k",
-                                "-movflags", "+faststart", str(small)], check=True, timeout=600)
-                video = small
-            ok = True
-            for chat in chats:
-                cfg = f'url = "https://api.telegram.org/bot{token}/sendVideo"\n'
-                r = subprocess.run(["curl", "-sS", "-K", "-", "-F", f"chat_id={chat}", "-F", f"video=@{video}",
-                                    "-F", "supports_streaming=true", "-F", f"caption={caption[:1000]}"],
-                                   input=cfg, capture_output=True, text=True, timeout=300)
-                ok = ok and '"ok":true' in r.stdout
-        return ok
-    except Exception as exc:
-        log(f"send_video failed: {type(exc).__name__}")
-        return False
+def preview_file(d: Path) -> Path:
+    """Claude 앱에 보여 줄 영상 — 크면 720p preview.mp4 를 그 폴더에 만든다(게시하는 reel.mp4 는 그대로)."""
+    video = d / "reel.mp4"
+    if video.stat().st_size <= PREVIEW_MAX:
+        return video
+    small = d / "preview.mp4"
+    if not small.exists() or small.stat().st_mtime < video.stat().st_mtime:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", "scale=720:-2",
+                        "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-c:a", "aac", "-b:a", "128k",
+                        "-movflags", "+faststart", str(small)], check=True, timeout=600)
+    return small
 
 
 def story_summary(src: Path) -> str:
-    """story.md 의 「## 대본」 앞까지(메시지 한 줄 + 한국어 줄거리) — 텔레그램 한 통(4,096자)에 들어가게."""
+    """story.md 의 「## 대본」 앞까지(메시지 한 줄 + 한국어 줄거리)."""
     p = src / STORY
     if not p.exists():
         return ""
@@ -177,10 +162,26 @@ def story_summary(src: Path) -> str:
     return head[:3900]
 
 
-def send_story(src: Path) -> None:
-    text = story_summary(src)
+def unshown(jobs: list[tuple[Path, dict]] | None = None) -> list[tuple[Path, dict]]:
+    """아직 Claude 로 보여 주지 않은 승인 전 편 — launchd 대비 실행(`claude -p`)·텔레그램 브릿지처럼
+    Claude 앱에 알릴 수 없는 세션이 만든 편은 다음 데스크 예약 실행이 보여 준다."""
+    return [(d, j) for d, j in (queued() if jobs is None else jobs)
+            if not j.get("media_id") and not j.get("approved_at") and not j.get("shown_at")]
+
+
+def print_claude_notice(d: Path, job: dict) -> None:
+    """다 만든 편은 텔레그램이 아니라 Claude 로 알린다(사용자 12/1 "텔레그램으로 알림주지 말고 클로드로").
+    세션이 이 블록대로 SendUserFile 로 영상을, PushNotification 으로 한 줄을 보내고 `shown` 을 부른다(AUTO.md)."""
+    due = datetime.fromisoformat(job["due"])
+    head = "고친 편" if job.get("replaced") else "완성"
+    title = job["title"] if len(job["title"]) <= 40 else job["title"][:39] + "…"
+    print("\n── Claude 알림(AUTO.md 「Claude 로 알리기」) ──")
+    print(f"슬롯: {due.astimezone(ET):%Y-%m-%d}  ({et(due)} = 한국 {kst(due)}) [{job['kind']}]")
+    print(f"영상: {preview_file(d)}")
+    print(f"알림 한 줄: 🎬 릴스 「{title}」 {head} — 한국 {kst(due)} 게시 예정. 영상 보고 「올려」 또는 고칠 점을 답해 주세요")
+    text = story_summary(d)
     if text:
-        notify("📖 " + text.removeprefix("# "))
+        print("줄거리:\n" + text.removeprefix("# "))
 
 
 def kst(dt: datetime) -> str:
@@ -383,31 +384,48 @@ def cmd_add(args) -> int:
     if args.format and due.astimezone(ET).weekday() in KINDS and args.format != expected_format(due):
         print(f"참고: 편성표·차례는 {plan_text(due)} 인데 {FORMATS[args.format]} 로 넣는다")
     kind = FORMATS[fmt]
-    save_job(dst, {"slug": slug, "title": args.title or slug, "kind": kind, "format": fmt,
-                   "due": due.isoformat(timespec="seconds"), "added_at": now_utc().isoformat(timespec="seconds")})
+    job = {"slug": slug, "title": args.title or slug, "kind": kind, "format": fmt,
+           "due": due.isoformat(timespec="seconds"), "added_at": now_utc().isoformat(timespec="seconds")}
+    if replaced:
+        job["replaced"] = True
+    save_job(dst, job)
     print(f"큐에 넣음: {dst.name} — {et(due)} = 한국 {kst(due)} [{kind}]")
     with state_lock():
         state = load_state()
         if state.get("making", {}).pop(due.isoformat(), None) is not None:
             save_state(state)
-    if not args.no_preview:
-        head = "📼 고친 편으로 바꿔 넣음" if replaced else "📼 릴스 큐에 들어감"
-        sent = send_video(dst / "reel.mp4", f"{head}: {args.title or slug} ({kind})\n"
-                                            f"게시 {et(due)} = 한국 {kst(due)}\n"
-                                            "올려도 되면 이 대화에 「올려」라고 답장 주세요. 고칠 점이 있으면 그 내용을 답장으로 — "
-                                            "고쳐서 다시 보내 드립니다. 승인 전에는 올라가지 않습니다.")
-        print("텔레그램 미리보기 " + ("보냄" if sent else "못 보냄"))
-        send_story(dst)
+    print_claude_notice(dst, job)  # 텔레그램으로는 보내지 않는다(12/1)
     return 0
 
 
-def cmd_preview(args) -> int:
-    src = Path(args.folder).expanduser().resolve()
-    ok = send_video(src / "reel.mp4", args.caption or f"📼 릴스 미리보기: {src.name}")
-    if ok:
-        send_story(src)
-    print("보냄" if ok else "못 보냄")
-    return 0 if ok else 1
+def cmd_show(args) -> int:
+    """Claude 로 보여 줄 편의 알림 블록 — 날짜를 주면 그 편, 안 주면 아직 안 보여 준 승인 전 편 모두."""
+    if args.slot:
+        hit = find_job(args.slot)
+        if not hit:
+            print("그 날짜의 큐가 없다")
+            return 1
+        hits = [hit]
+    else:
+        hits = unshown()
+    if not hits:
+        print("보여 줄 편이 없다")
+    for d, j in hits:
+        print_claude_notice(d, j)
+    return 0
+
+
+def cmd_shown(args) -> int:
+    """Claude 로 보여 줬다고 적는다 — 다음 예약 실행이 같은 편을 또 알리지 않게."""
+    hit = find_job(args.slot)
+    if not hit:
+        print("그 날짜의 큐가 없다")
+        return 1
+    d, j = hit
+    j["shown_at"] = now_utc().isoformat(timespec="seconds")
+    save_job(d, j)
+    print(f"보여 줌: {d.name}")
+    return 0
 
 
 def cmd_status(_args) -> int:
@@ -420,6 +438,7 @@ def cmd_status(_args) -> int:
         d, j = by_due.get(s, (None, None))
         c = None if j else active_claim(state, s)
         mark = (f"✅ {j['title']} ({'승인됨' if j.get('approved_at') else '승인 대기'}"
+                f"{', Claude 로 아직 안 보여 줌' if not j.get('approved_at') and not j.get('shown_at') else ''}"
                 f"{', 컨테이너 준비됨' if j.get('container_id') else ''})" if j else
                 f"🛠 제작 중({kst(datetime.fromisoformat(c['at']))}~, {c.get('by', '')})" if c else "⬜ 비어 있음")
         fmt = FORMATS[j["format"]] if j else plan_text(s)
@@ -589,7 +608,7 @@ def remind_approval(jobs: list[tuple[Path, dict]]) -> None:
                 if left <= lead and (i + 1 == len(APPROVE_REMIND_AT) or left > APPROVE_REMIND_AT[i + 1]) and left > timedelta(0):
                     msgs.append((f"{d.name}#{i}", f"✋ 승인 기다리는 릴스: {j['title']} ({j['kind']})\n"
                                  f"게시 {et(due)} = 한국 {kst(due)} (약 {hours}시간 남음)\n"
-                                 "올려도 되면 이 대화에 「올려」라고 답장 주세요(미리보기는 앞서 보낸 영상). "
+                                 "미리보기는 Claude 앱 「릴스 자동 제작」 세션에 있습니다. 올려도 되면 그 세션이나 여기에 「올려」라고 답해 주세요. "
                                  "승인 전에는 올라가지 않습니다."))
             if left <= timedelta(0):
                 msgs.append((f"{d.name}#due", f"⏸ 승인이 없어 {j['title']} 을(를) 올리지 않았습니다(예정 한국 {kst(due)}).\n"
@@ -682,7 +701,7 @@ def auto_start(dry: bool = False) -> None:
             log(f"auto_start {day}")
             notify(f"⚠️ 릴스가 게시 {int(left.total_seconds() // 3600)}시간 전인데 아직 없어 직접 만들기 시작했습니다"
                    f"(데스크 예약 실행이 돌지 않았습니다 — 앱이 꺼져 있었을 수 있음).\n{plan_text(s)}\n"
-                   f"게시 {et(s)} = 한국 {kst(s)}. 다 되면 미리보기를 보냅니다.")
+                   f"게시 {et(s)} = 한국 {kst(s)}. 다 된 영상은 Claude 앱의 다음 「릴스 자동 제작」 실행이 보여 드립니다.")
         cutoff = now_utc() - timedelta(days=14)
         for bucket in ("making", "fallback"):
             for k in [k for k in state.get(bucket, {}) if datetime.fromisoformat(k) < cutoff]:
@@ -692,7 +711,9 @@ def auto_start(dry: bool = False) -> None:
 
 def cmd_next(args) -> int:
     """자동 제작의 첫 단계 — 앞으로 within 시간 안의 빈 슬롯 중 아무도 만들고 있지 않은 첫 슬롯을 JSON 한 줄로.
-    --claim 이면 그 슬롯을 「제작 중」으로 표시한다(4시간 뒤 풀림, add 하면 지워짐). 없으면 {"slot": null}."""
+    --claim 이면 그 슬롯을 「제작 중」으로 표시한다(4시간 뒤 풀림, add 하면 지워짐). 없으면 {"slot": null}.
+    unshown 은 아직 Claude 로 보여 주지 않은 승인 전 편의 ET 날짜 — 있으면 `show` 로 먼저 보여 준다."""
+    show_list = [f"{datetime.fromisoformat(j['due']).astimezone(ET):%Y-%m-%d}" for _, j in unshown()]
     with state_lock():
         state = load_state()
         for s in empty_slots(timedelta(hours=args.within)):
@@ -706,9 +727,10 @@ def cmd_next(args) -> int:
                 state.setdefault("making", {})[s.isoformat()] = {"at": now_utc().isoformat(timespec="seconds"),
                                                                  "by": args.by}
                 save_state(state)
+            out["unshown"] = show_list
             print(json.dumps(out, ensure_ascii=False))
             return 0
-    print(json.dumps({"slot": None}))
+    print(json.dumps({"slot": None, "unshown": show_list}, ensure_ascii=False))
     return 0
 
 
@@ -780,11 +802,11 @@ def main() -> int:
     g.add_argument("--slot", help="ET 날짜 YYYY-MM-DD(월·수·금). 안 주면 다음 빈 슬롯")
     g.add_argument("--at", help="시각을 직접(ISO, 시간대 포함)")
     g.add_argument("--now", action="store_true", help="지금 바로(다음 run 에서 게시)")
-    a.add_argument("--no-preview", action="store_true", help="텔레그램 미리보기를 보내지 않는다")
     a.add_argument("--replace", action="store_true", help="그 슬롯의 아직 안 올라간 편을 고친 편으로 바꾼다(피드백 반영)")
-    pv = sub.add_parser("preview", help="텔레그램으로 영상 미리보기")
-    pv.add_argument("folder")
-    pv.add_argument("--caption")
+    sw = sub.add_parser("show", help="Claude 로 보여 줄 알림 블록(날짜 없으면 아직 안 보여 준 편 모두)")
+    sw.add_argument("slot", nargs="?", help="ET 날짜 YYYY-MM-DD")
+    sd = sub.add_parser("shown", help="Claude 로 보여 줬다고 적기")
+    sd.add_argument("slot", help="ET 날짜 YYYY-MM-DD")
     sub.add_parser("status")
     nx = sub.add_parser("next", help="자동 제작: 앞으로 N시간 안의 아직 아무도 안 만드는 빈 슬롯(JSON)")
     nx.add_argument("--within", type=int, default=AUTO_WINDOW)
@@ -801,7 +823,7 @@ def main() -> int:
     sub.add_parser("run")
     sub.add_parser("install")
     args = ap.parse_args()
-    return {"add": cmd_add, "status": cmd_status, "preview": cmd_preview, "run": cmd_run, "install": cmd_install,
+    return {"add": cmd_add, "status": cmd_status, "show": cmd_show, "shown": cmd_shown, "run": cmd_run, "install": cmd_install,
             "next": cmd_next, "release": cmd_release, "approve": cmd_approve, "cancel": cmd_cancel,
             "auto-check": lambda _a: auto_start(dry=True) or 0}[args.cmd](args)
 

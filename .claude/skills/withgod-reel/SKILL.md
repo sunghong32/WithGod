@@ -21,15 +21,15 @@ description: "@withgod.app 인스타 릴스 한 편을 만들어 예약 큐에 �
    통과하면 story.md 머리에 `검토: 통과 — <날짜> <몇 회째>` 를 적는다(`reel_queue.py add` 가 이 줄 없으면 거절).
 4. 그림·음악·spec·렌더링은 README 「만드는 순서」 4~7. 렌더링 뒤 스냅을 한 장으로 붙여 REVIEW.md 「화면」 항목으로 직접 본다.
 5. `caption.txt`(README 「캡션」), story.md·caption.txt 를 작업 폴더에도 두고 `reel_queue.py add <작업폴더> --title …` —
-   텔레그램으로 영상 + 한국어 줄거리가 간다.
+   찍힌 「Claude 알림」 블록으로 영상·한국어 줄거리를 Claude 로 보여 준다(AUTO.md 「Claude로 알리기」, 12/1 — 텔레그램으로는 보내지 않는다).
 6. `episodes/<slug>/` 를 커밋(브랜치 → PR, 기본 브랜치 아님), `docs/STATUS.md` 「올린 편·큐」 갱신.
 
-## 자동 제작·텔레그램 피드백(11/26~)
+## 자동 제작·피드백(11/26~, 알림은 12/1부터 Claude)
 
 예정된 릴스는 데스크 예약 작업 「릴스 자동 제작」(매일 13:00 KST)이 72시간 안의 빈 슬롯을 맡아 만든다.
-앱이 꺼져 있으면 게시 30시간 전에 launchd 가 `claude -p` 로 대신 띄운다. 그 실행과 텔레그램 피드백 처리는
+앱이 꺼져 있으면 게시 30시간 전에 launchd 가 `claude -p` 로 대신 띄운다. 그 실행과 피드백 처리는
 [AUTO.md](../../../backend/instagram/reels/AUTO.md) 를 따른다. 작업 폴더는 자동 제작 전용 워크트리 `~/.local/share/withgod-ig-reels/repo`.
-미리보기를 보낸 뒤 사용자가 답장으로 고칠 점을 주면 고쳐서 `reel_queue.py add … --replace`.
+Claude 로 미리보기를 보여 준 뒤 사용자가 고칠 점을 주면 고쳐서 `reel_queue.py add … --replace`.
 **사용자가 「올려」라고 승인해야 올라간다**(`reel_queue.py approve <날짜>`) — 승인 없이는 게시 시각이 지나도 올리지 않는다(11/26).
 
 ## 사용자가 고쳐 달라고 하면
