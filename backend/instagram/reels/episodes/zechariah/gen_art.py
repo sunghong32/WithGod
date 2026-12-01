@@ -7,6 +7,9 @@
 엘리사벳 색은 성모 관습(파란 머릿수건 + 흰 옷)·한나(붉은 수건·올리브 옷)·마르다(사프란 수건·녹슨 갈색 옷)와 겹치지 않게
 자두색 머릿수건 + 테라코타 옷. 사가랴는 흰 옷 + 흰 수염이 '하나님 아버지' 그림으로 읽히지 않게 제사장 모자·줄무늬 띠를 단다.
 
+12/1 사용자: 첫 장면 빛이 "노인 코에서 빛이 나가는" 것처럼 보이고, 화면 밖 빛만으로는 "누가 이거 보고 천사가 내려왔다고
+생각하나" → 천사 장면은 세로 그림 a_angel(1008×1792, 9:16)로 천사를 보이게 그린다(눅 1:11 "분향하는 제단 오른쪽에 선").
+천사는 수염 없는 젊은 얼굴·짧은 머리(예수님으로 읽히지 않게). 아래는 옛 기록 —
 시드 1·2 의 a_temple 은 빛이 코에 꽂히는 광선처럼 나와(11/28) "광선 없이 오른쪽이 고르게 밝은 빛"으로 시드 3·4 를 다시 뽑았지만 빛이 아예 사라져 천사가 왔다는 표시가 없어졌다 — 시드 1(빛이 얼굴과 손에 퍼지는 것)을 쓴다.
 """
 import sys
@@ -68,7 +71,19 @@ SHOTS = {
             f"together on a low stone wall, Elizabeth holding their tiny baby son wrapped in linen, both gazing peacefully at "
             f"the sunrise; golden first light spreads over terraced hills and olive trees, soft pink and gold sky. {NOBODY} "
             f"Medium wide shot from slightly behind and to the side, their faces in profile, restful, hopeful mood."),
+ # 천사 장면(12/1) — 세로 9:16 한 장에 천사와 사가랴를 같이. 자막이 화면 55~75% 높이를 덮으니 두 얼굴은 위쪽 절반에.
+ "a_angel": (f"Tall vertical picture inside {TEMPLE}. In the upper right, standing on the right side of the golden altar of "
+             f"incense, the angel Gabriel appears: a tall, calm young man with a gentle, kind, beardless face and short curly "
+             f"dark hair, in a long shining white robe, with two large white feathered wings spread behind his shoulders, "
+             f"one hand raised in greeting. A soft white-gold glow radiates from him and fills the room with light. "
+             f"In the left half, a little lower, {ZECH} stands beside the altar holding a small golden incense bowl, turned "
+             f"toward the angel, recoiling in fear and astonishment, eyes wide, eyebrows raised, mouth open; his face is large "
+             f"and clearly visible at about the middle height of the picture. Fragrant incense smoke curls between them. "
+             f"Both faces are in the upper half of the picture. Dramatic, awe-struck, holy mood."),
 }
+SIZE = {"a_angel": (1008, 1792)}          # 나머지는 1600×1200
+NEG_KEEP = {"a_angel": ("angel, ", "wings, ")}   # 이 장면만 부정어에서 뺀다
+BASE_NEG = g.NEGATIVE
 args = sys.argv[2:]
 seeds = [1, 2]
 if "--seeds" in args:
@@ -76,5 +91,9 @@ if "--seeds" in args:
     seeds, args = [int(x) for x in args[k + 1:]], args[:k]
 names = args or list(SHOTS)
 for name in names:
+    g.WIDTH, g.HEIGHT = SIZE.get(name, (1600, 1200))
+    g.NEGATIVE = BASE_NEG
+    for w in NEG_KEEP.get(name, ()):
+        g.NEGATIVE = g.NEGATIVE.replace(w, '')
     g.generate(SHOTS[name], seeds, 9, OUT, name)
     print("done", name, flush=True)

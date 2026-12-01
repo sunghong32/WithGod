@@ -1,4 +1,4 @@
-"""사가랴와 엘리사벳 릴스 spec(장면·카메라·자막) → spec.json, cover-spec.json. 카메라 [시각, 중심x, 중심y, 폭] 은 원본(1600×1200) 픽셀.
+"""사가랴와 엘리사벳 릴스 spec(장면·카메라·자막) → spec.json, cover-spec.json. 카메라 [시각, 중심x, 중심y, 폭] 은 원본 픽셀(1600×1200, 천사 장면 a_angel 만 세로 1008×1792).
 사용: python3 make_spec.py <작업폴더>   (작업폴더에 picks.json·cams.json·art/ — 이 폴더의 것을 복사해 쓴다)
 
 자막 위치(top/low)는 cams.json 의 "pos" — 얼굴이 위쪽이면 low. 금색은 눅 1:78–79 하나뿐(REVIEW T1), 천사·사가랴·엘리사벳의 말은 흰 자막에 장절 없이.
@@ -22,12 +22,14 @@ def at(t, key, dw=0):
 DUR = 66.5
 shots = [
     # 첫 화면: 놀란 사가랴 얼굴 — 0~1.3초에 1.2배로 밀고 들어가 2.4초에 집으로 컷
-    {'img': ART['a_temple'], 't0': 0.0, 't1': 2.4, 'cam': [at(0, 'face0'), at(1.3, 'face1'), at(2.4, 'face1', -10)]},
+    # 12/1: 빛줄기가 코에서 나가는 것처럼 보이던 a_temple 대신 천사가 보이는 세로 그림 a_angel(사용자 4번) — 둘 다 보이게 시작해 살짝 밀고 들어감
+    {'img': ART['a_angel'], 't0': 0.0, 't1': 2.4, 'cam': [at(0, 'aface0'), at(2.4, 'aface1')]},
     {'img': ART['b_home'], 't0': 2.4, 't1': 13.6, 'fade': 0.25,
      'cam': [at(2.4, 'home0'), at(7.0, 'home1'), at(14.0, 'home2')]},
     {'img': ART['c_altar'], 't0': 13.6, 't1': 19.2, 'fade': 0.6, 'cam': [at(13.6, 'altar0'), at(19.6, 'altar1')]},
-    {'img': ART['a_temple'], 't0': 19.2, 't1': 28.8, 'fade': 0.5,
-     'cam': [at(19.2, 'angel0'), at(24.9, 'angel1'), at(29.2, 'angel2')]},
+    # 천사의 말(19.2~24.9)은 천사 쪽, "How can I be sure?"(24.9~)는 사가랴 얼굴로
+    {'img': ART['a_angel'], 't0': 19.2, 't1': 28.8, 'fade': 0.5,
+     'cam': [at(19.2, 'ang0'), at(24.9, 'ang1'), at(29.2, 'ang2')]},
     {'img': ART['d_mute'], 't0': 28.8, 't1': 32.8, 'fade': 0.5, 'cam': [at(28.8, 'mute0'), at(33.2, 'mute1')]},
     {'img': ART['e_eliz'], 't0': 32.8, 't1': 38.4, 'fade': 0.6, 'cam': [at(32.8, 'eliz0'), at(38.8, 'eliz1')]},
     # 밝아지는 순간 — 후렴 "Rejoice!"(38.4)와 같이
@@ -41,8 +43,8 @@ def t(text, cls='t'):
     return f"<p class='{cls}'>{text}</p>" if cls == 't' else f"<div class='{cls}'>{text}</div>"
 
 
-# 0초에 무슨 이야기인지 제목(REVIEW H3), 훅과 같이 3.2초
-TITLE = ("<div class='b' style='top:230px'><div class='h1'>The story of<br>Zechariah and Elizabeth</div>"
+# 0초에 무슨 이야기인지 제목(REVIEW H3), 훅과 같이 3.2초 — 세 줄로(한 줄이 길면 천사 얼굴을 덮는다, 12/1)
+TITLE = ("<div class='b' style='top:230px'><div class='h1'>The story of<br>Zechariah<br>and Elizabeth</div>"
          "<div class='sub'>Luke 1</div></div>")
 HOOK = "<div class='hook'>An angel said<br>his prayer was heard.<br>He asked for proof.</div>"
 texts = [
@@ -85,9 +87,9 @@ spec = {'out': str(W / 'reel-silent.mp4'), 'dur': DUR, 'bg': '#16110D',
         'snaps': [0.5, 2.2, 5.0, 9.0, 12.0, 15.0, 18.0, 20.5, 23.5, 27.5, 31.0, 36.0, 40.0, 43.5, 47.0, 50.5, 54.5, 62.0],
         'shots': shots, 'texts': texts}
 (W / 'spec.json').write_text(json.dumps(spec, ensure_ascii=False, indent=1))
-x, y, w = CAM['cover']
+x, y, w = CAM['acover']
 cover = {'out': str(W / 'cover.mp4'), 'dur': 0.2, 'bg': '#16110D', 'snaps': [0.0],
-         'shots': [{'img': ART['a_temple'], 't0': 0, 't1': 0.2, 'cam': [[0, x, y, w]]}],
+         'shots': [{'img': ART['a_angel'], 't0': 0, 't1': 0.2, 'cam': [[0, x, y, w]]}],
          'texts': [{'t0': 0, 't1': 1, 'fi': 0, 'raw': True, 'html': TITLE},
                    {'t0': 0, 't1': 1, 'fi': 0, 'pos': P.get('a', 'low'), 'html': HOOK}]}
 (W / 'cover-spec.json').write_text(json.dumps(cover, ensure_ascii=False, indent=1))
