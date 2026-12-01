@@ -12,12 +12,12 @@ description: "@withgod.app 인스타 릴스 한 편을 만들어 예약 큐에 �
 
 1. `backend/instagram/reels/README.md` 를 처음부터 끝까지 읽는다(형식·첫 3초·사용자 피드백 규칙·형식별 메모·캡션).
    `python3 backend/instagram/reels/reel_queue.py status` 로 슬롯과 편성표 주제를 본다.
-   만드는 중 진행 상황은 텔레그램으로 알리지 않는다(문제·예약 알림만 — CLAUDE.md).
+   만드는 중 진행 상황은 알리지 않는다. 릴스 일로는 텔레그램에 아무것도 보내지 않는다 — 완성·승인 요청·문제 모두 Claude 로(12/1, AUTO.md).
 2. **메시지 한 줄부터.** 「그래서 하나님은 어떤 분인가」에 답하는 한 문장을 못 쓰면 대본을 쓰지 않는다.
    `episodes/<slug>/story.md` 를 [REVIEW.md](../../../backend/instagram/reels/REVIEW.md) 의 틀대로 쓴다
    (메시지 · 누구에게 · 한국어 줄거리 · 대본[화면 + 영어 + 우리말]). 사실은 원래 기록, 성경은 WEB(`backend/data/langs/en/verses.csv`).
 3. **검토 — 내가 아니라 새 서브에이전트가.** Agent 도구로 일반 에이전트를 띄우고 REVIEW.md 「검토자에게 줄 말」과 파일 경로만 준다
-   (내 의도·변명은 주지 않는다). [막음]이 있으면 고치고 **또 새 검토자**로([다듬기]는 싸면 고친다). 3번 안에 못 넘으면 막힌 점을 텔레그램으로 사용자에게 묻는다.
+   (내 의도·변명은 주지 않는다). [막음]이 있으면 고치고 **또 새 검토자**로([다듬기]는 싸면 고친다). 3번 안에 못 넘으면 막힌 점을 사용자에게 묻는다(Claude 로 — AUTO.md 「만드는 중 막힘·실패」).
    통과하면 story.md 머리에 `검토: 통과 — <날짜> <몇 회째>` 를 적는다(`reel_queue.py add` 가 이 줄 없으면 거절).
 4. 그림·음악·spec·렌더링은 README 「만드는 순서」 4~7. 렌더링 뒤 스냅을 한 장으로 붙여 REVIEW.md 「화면」 항목으로 직접 본다.
 5. `caption.txt`(README 「캡션」), story.md·caption.txt 를 작업 폴더에도 두고 `reel_queue.py add <작업폴더> --title …` —

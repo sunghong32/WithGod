@@ -5,10 +5,11 @@
 **무엇을** 올릴지는 [lineup.json](lineup.json)(편성표), **언제** 올릴지는 [reel_queue.py](reel_queue.py)(예약 큐 + 이 맥 launchd)가 맡는다.
 **만드는 것도 일정으로 돈다(사용자 결정 11/26 — "놓쳐서 못 올리는 일 없게")**: 데스크 예약 작업 「릴스 자동 제작」이 매일 13:00 KST 에
 72시간 안의 빈 슬롯을 맡아 [AUTO.md](AUTO.md) 대로 만들고 큐에 넣는다(월 슬롯은 토요일, 수 슬롯은 월요일, 금 슬롯은 수요일 13:00 시작).
-앱이 꺼져 있어 게시 30시간 전에도 비어 있으면 launchd 가 `claude -p` 로 대신 띄우고, 24시간 전에도 비어 있으면 텔레그램이 알린다.
+앱이 꺼져 있어 게시 30시간 전에도 비어 있으면 launchd 가 `claude -p` 로 대신 띄우고, 24시간 전에도 비어 있으면 알림을 적어 둔다.
+**릴스 일로는 텔레그램에 아무것도 보내지 않는다(12/1)** — 완성·승인 요청·문제 모두 Claude 알림(launchd 가 적어 둔 것은 예약 실행이 `notices` 로 보냄).
 다 만든 편은 **Claude 로 알린다**(12/1 "텔레그램 말고 클로드로" — 세션이 영상을 보여 주고 푸시 알림, AUTO.md 「Claude로 알리기」).
 사용자가 그 세션에 피드백하면 고쳐 `add --replace`. **사용자가 「올려」라고 승인해야 올라간다**(11/26 "막 올리긴 싫다" —
-`approve`, 승인 전이면 24·6시간 전에 승인을 청하고 게시 시각까지 없으면 올리지 않고 기다린다).
+`approve`, 승인 전이면 게시 36시간 안의 예약 실행(매일 13:00 · 월수금 21:00)마다 Claude 로 승인을 청하고 게시 시각까지 없으면 올리지 않고 기다린다).
 
 ## 형식 (사용자 결정 2026-11-13)
 
@@ -24,7 +25,7 @@ AI 영상 모델(로컬 Wan 2.2 는 3.4초에 48분 — 사용자가 중단), �
 
 ## 만드는 순서
 
-1. `python3 reel_queue.py status` 로 다음 빈 슬롯과 편성표 주제를 본다. (만드는 중 진행 상황은 텔레그램으로 알리지 않는다 — 문제·예약 알림만, CLAUDE.md)
+1. `python3 reel_queue.py status` 로 다음 빈 슬롯과 편성표 주제를 본다. (만드는 중 진행 상황은 알리지 않는다 — 문제만 Claude 로, AUTO.md)
 2. 작업 폴더 `~/.local/share/withgod-ig-reels/work/<slug>/` (그림·중간 파일은 레포에 넣지 않는다).
 3. **대본** — 사실은 원래 기록으로 확인한다. 성경 본문은 WEB(`backend/data/langs/en/verses.csv`), 찬송가·인물 일화는 부풀려진 판이 많으니 출처 확인.
    **메시지 한 줄부터** 쓰고 `episodes/<slug>/story.md`(메시지 · 한국어 줄거리 · 대본)를 [REVIEW.md](REVIEW.md) 틀대로 쓴다.
@@ -179,13 +180,14 @@ AI 영상 모델(로컬 Wan 2.2 는 3.4초에 48분 — 사용자가 중단), �
 
 - 큐: `~/.local/share/withgod-ig-reels/queue/<ET 날짜>-<slug>/`(reel.mp4·cover.jpg·caption.txt·job.json), 올린 편은 `queue/done/`.
 - launchd `com.minsunghong.withgod-ig-reels` 가 10분마다 `run` — 게시 3시간 전에 S3(`with-god-ig-cards/reels/`, 7일 서명 주소)에 올려
-  REELS 컨테이너를 만들고 FINISHED 를 확인, 시각이 되면 게시하고 텔레그램으로 링크를 보낸다. 실패는 1시간에 한 번 알리며 계속 다시 시도한다.
-- 같은 편을 두 번 올리지 않는다(job.json 의 media_id). 맥이 꺼져 있었다면 켜진 뒤 바로 올리고 "늦게 올라감"을 알린다.
+  REELS 컨테이너를 만들고 FINISHED 를 확인, 시각이 되면 게시한다(게시 완료는 알리지 않는다, 12/1). 실패는 `notices.json` 에 적어 두고(같은 편은 덮어씀, 게시되면 지움) 계속 다시 시도한다.
+- 같은 편을 두 번 올리지 않는다(job.json 의 media_id). 맥이 꺼져 있었다면 켜진 뒤 바로 올린다(로그에 「늦게」).
 - 코드나 편성표를 고치면 `python3 reel_queue.py install` 을 다시 부른다(bin/ 에 복사해 쓰므로 메인 체크아웃 브랜치와 무관).
 - 로그 `~/Library/Logs/withgod-ig-reel.log`. 이 맥은 caffeinate 로 잠들지 않는다.
 - 자동 제작(11/26): `next --claim`(72시간 안의 아직 아무도 안 만드는 빈 슬롯을 「제작 중」으로, 4시간 뒤 풀림) · `release <날짜>` ·
   `add --replace`(피드백 반영 — 아직 안 올라간 편을 `queue/replaced/` 로 치우고 바꿔 넣음) · `auto-check`(대비 실행이 띄울 것 미리 보기) ·
   `approve [날짜]`(사용자 승인 — 이게 있어야 게시) · `cancel <날짜>`.
   `status` 에 🛠 제작 중 표시. 대비 실행은 자동 제작 워크트리 `~/.local/share/withgod-ig-reels/repo`(브랜치 `feat/ig-reels-auto`)에서
-  `claude -p` — 로그 `~/Library/Logs/withgod-ig-reel-make.log`. 빈 슬롯 알림은 24시간 전 한 번, 실제로 보냈을 때만 기록한다
-  (11/25 마르다 편: 텔레그램이 시간 초과로 실패했는데 '보냄'으로 적혀 다시 안 보냄).
+  `claude -p` — 로그 `~/Library/Logs/withgod-ig-reel-make.log`. 빈 슬롯 알림은 24시간 전 한 번 적는다(그 슬롯에 add 하면 지움).
+- 알림(12/1~): `notices`(예약 실행이 Claude 로 보낼 것 — 안 보여 준 편·승인 대기·못 올린 편·launchd 문제) → 보낸 뒤 `notices --ack <시각>` ·
+  `notices --add "<문장>"`(Claude 로 바로 못 알리는 세션의 문제) · `show [날짜]`·`shown <날짜>`(완성 미리보기).

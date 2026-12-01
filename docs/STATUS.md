@@ -83,10 +83,10 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
       금 번갈아(그 시절 생활 → 성화 읽기 → 찬송가 이야기 → 오래된 기도문), 대림절(11/29~12/24) 특집 · 오늘의 말씀 재탕 없음(사용자 결정 11/13).
       도구 `backend/instagram/reels/`(render.py 영상 · music.swift 음악 · finish.py 합치기·표지 · reel_queue.py 예약), 편마다 원본은 `episodes/<slug>/`,
       그림·중간 파일은 `~/.local/share/withgod-ig-reels/work/<slug>/`. 다 만든 편은 `reel_queue.py add <폴더>` → launchd `com.minsunghong.withgod-ig-reels`
-      (10분마다: 3시간 전 S3 업로드·컨테이너 → 게시 → 텔레그램 링크).
+      (10분마다: 3시간 전 S3 업로드·컨테이너 → 게시).
       **제작도 일정으로 돈다(사용자 결정 11/26 — 놓치지 않게)**: 데스크 예약 작업 `withgod-reel-auto-make`(매일 13:00 KST)이 72시간 안 빈 슬롯을 맡아(`next --claim`)
       `AUTO.md` 대로 만들어 큐에 넣는다(월 슬롯=토, 수=월, 금=수). 작업 폴더 `~/.local/share/withgod-ig-reels/repo`(브랜치 `feat/ig-reels-auto`).
-      앱이 꺼져 30시간 전에도 비면 launchd 가 `claude -p` 로 대신 띄우고, 24시간 전에도 비면 알림. **다 만든 편은 Claude 로 알림**(12/1 — 영상+푸시, 못 보여 준 편은 다음 예약 실행이 `show`), 피드백 → `add --replace`, 「올려」(`approve`)해야 게시.
+      앱이 꺼져 30시간 전에도 비면 launchd 가 `claude -p` 로 대신 띄우고, 24시간 전에도 비면 알림. **릴스 알림은 전부 Claude 로, 텔레그램 X**(12/1 — 승인 요청·문제는 launchd 가 `notices.json` 에 적고 예약 실행이 보냄, AUTO.md), 피드백 → `add --replace`, 「올려」(`approve`)해야 게시.
       예약 작업 권한 모드는 「모든 승인 건너뛰기」(11/26 사용자 설정 — 편집 → 지침 칸 아래 🛡).
       `reel_queue.py status` 로 슬롯·차례 확인. 올린 편: 엘리야 · 한나 · Mia 1화 · 탕자 · 마르다 · Mia 2화(11/26 09:02 KST) · 찬송가 링카르트(금 11/27 큐, 11/26 제작) · 사가랴·엘리사벳(월 11/30 슬롯, 12/1 16:42 KST 늦게 게시 — 음악 밝게·천사 보이게 고침) · Mia 3화 「Behind」(수 12/2 큐, 11/30 자동 제작 — 승인됨). **금 12/4 생활 편부터 비어 있다.**
       **첫 3초 규칙(11/19)**: 0초 큰 첫 문장(`hook`)·2.5초 안 컷 또는 밀기·첫 8초 자막 빈 틈 없음(finish.py 검사). 해시태그 5개(`#bibleverse` 포함, add 검사). README 「첫 3초」「캡션」
@@ -150,7 +150,7 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
 
 ## 최근 변경 이력
 
-- 2026-12-01 릴스 완성 알림을 텔레그램 → Claude 로(사용자 지시) — `add` 는 「Claude 알림」 블록만 찍고 세션이 SendUserFile+PushNotification, `show`/`shown`·`next` 의 `unshown`(AUTO.md)
+- 2026-12-01 릴스 알림 텔레그램 → Claude(사용자 지시) — 완성·승인 요청·문제를 예약 실행이 푸시, 게시 완료 알림 없앰(AUTO.md)
 - 2026-12-01 릴스 사가랴 음악 v2 — 사용자 "성스러운데 좀 어둡다" → 옥타브 내림 제거·피카르디 3도(REVIEW F-음악) · 천사 장면을 천사가 보이는 세로 그림으로(REVIEW F-인물) · 마무리 틀 돌려 쓰기 REVIEW M6(금 12/4 편부터)
 - 2026-11-30 릴스 Mia 3화(수 12/2 큐) — 예약 실행은 앱 녹화를 Android 에뮬레이터로(README)
 - 그 이전 이력은 git history 로 넘김(`git log --until=2026-11-27`, #101 은 「지금 상태」 첫 문단)

@@ -2,14 +2,15 @@
 """인스타 릴스 월·수·금 예약 게시 — 이 맥 launchd 가 10분마다 부른다.
 
 릴스는 이 맥에서 한 편씩 만든다(그림은 로컬 모델, 영상은 render.py, 음악은 music.swift). 다 만든 편을
-큐에 넣어 두면 정해진 시각에 공식 Graph API 로 올리고 텔레그램으로 링크를 보낸다.
+큐에 넣어 두면 정해진 시각에 공식 Graph API 로 올린다. 이 스크립트는 텔레그램으로 아무것도 보내지 않는다(사용자 12/1) —
+알릴 것은 notices.json 에 적고, Claude 예약 실행이 `notices` 로 읽어 Claude 알림(푸시)으로 보낸다.
 
 자동 제작(사용자 결정 2026-11-26 "예정된 릴스는 다 일정으로 잡아 그 시간에 시작, 놓쳐서 못 올리는 일 없게"):
 데스크 앱 예약 작업이 매일 13:00(KST)에 `next --claim` 으로 72시간 안의 빈 슬롯 하나를 맡아 AUTO.md 대로 만들고 큐에 넣는다
 (다 만든 편은 Claude 로 알린다 — 사용자 12/1 "텔레그램 말고 클로드로". 사용자가 고칠 점을 주면 고쳐 `add --replace`).
-**승인해야 올라간다(사용자 11/26 "막 올리긴 싫다")** — 「올려」 → `approve`. 승인 전이면 게시 24·6시간 전에 승인을 청하고,
-게시 시각까지 승인이 없으면 올리지 않고 알린 뒤 기다린다(승인이 늦게 오면 그때 바로 올린다).
-앱이 꺼져 있어 게시 30시간 전에도 비어 있으면 이 launchd 가 `claude -p` 로 직접 제작을 띄우고, 24시간 전에도 비어 있으면 알린다.
+**승인해야 올라간다(사용자 11/26 "막 올리긴 싫다")** — 「올려」 → `approve`. 승인 전이면 게시 36시간 안의 Claude 예약 실행
+(매일 13:00 · 월수금 21:00 KST)마다 승인을 청하고, 게시 시각까지 승인이 없으면 올리지 않고 기다린다(승인이 늦게 오면 그때 바로 올린다).
+앱이 꺼져 있어 게시 30시간 전에도 비어 있으면 이 launchd 가 `claude -p` 로 직접 제작을 띄우고, 24시간 전에도 비어 있으면 알림을 적어 둔다.
 
 주기(사용자 결정 2026-11-13): 월 성경 인물 이야기 · 수 앱 시연 · 금 번갈아(그 시절 생활 → 성화 읽기 →
 찬송가 이야기 → 오래된 기도), 11/29~12/24 는 대림절 특집을 끼워 넣는다. 오늘의 말씀 재탕은 하지 않는다.
@@ -26,6 +27,7 @@
     python3 reel_queue.py add <폴더> --title "한나" [--format hymn] [--slot 2026-11-18 | --at 2026-11-17T12:30+09:00 | --now]
     python3 reel_queue.py status          # 앞으로의 슬롯·편성표 주제·큐
     python3 reel_queue.py show [날짜]      # Claude 로 보여 줄 알림 블록(add 도 넣을 때 찍는다) → 보여 준 뒤 `shown <날짜>`
+    python3 reel_queue.py notices          # Claude 예약 실행이 알릴 것 전부(승인 요청·문제 포함) → 보낸 뒤 `notices --ack <시각>`
     python3 reel_queue.py run             # launchd 가 부름(손으로 불러도 안전 — 같은 편을 두 번 올리지 않는다)
     python3 reel_queue.py install         # bin/ 에 복사하고 launchd 등록(코드·편성표를 고친 뒤 다시 부른다)
 
@@ -79,7 +81,7 @@ PREPARE_LEAD = timedelta(hours=3)
 CONTAINER_TTL = timedelta(hours=20)   # 만료(24시간) 전에 다시 만든다
 URL_TTL = timedelta(days=6)           # 서명 주소는 7일 — 하루 여유
 REMIND_AT = (timedelta(hours=24),)
-APPROVE_REMIND_AT = (timedelta(hours=24), timedelta(hours=6))   # 승인 전이면 이때 승인을 청한다(+ 게시 시각에 한 번)   # 자동 제작이 72→30시간 전에 돌므로, 24시간 전에도 비면 문제다(11/26)
+APPROVE_ASK_WITHIN = timedelta(hours=36)  # 승인 전인 편은 게시 36시간 안에 든 뒤로 Claude 예약 실행(13:00 매일·21:00 월수금)마다 승인을 청한다
 AUTO_WINDOW = 72        # 시간 — 데스크 예약 실행(매일 13:00 KST)이 이 안의 빈 슬롯을 맡는다
 CLAIM_TTL = timedelta(hours=4)        # 「제작 중」 표시가 이보다 오래됐는데 큐가 비었으면 그 실행은 죽은 것
 FALLBACK_AT = timedelta(hours=30)     # 이때도 비어 있고 아무도 안 만들고 있으면 launchd 가 직접 제작을 띄운다
@@ -88,13 +90,13 @@ AUTO_DIR = Path(os.environ.get("WITHGOD_REELS_WT", ROOT / "repo"))   # 자동 �
 AUTO_DOC = "backend/instagram/reels/AUTO.md"
 CLAUDE = os.environ.get("CLAUDE_BIN") or shutil.which("claude") or str(Path.home() / ".local/bin/claude")
 MAKE_LOG = Path.home() / "Library/Logs/withgod-ig-reel-make.log"
-FAIL_NOTIFY_EVERY = timedelta(hours=1)
+NOTICES, NOTICES_LOCK = ROOT / "notices.json", ROOT / "notices.lock"
 REQUIRED = ("reel.mp4", "cover.jpg", "caption.txt")
 # 메시지 한 줄 + 한국어 줄거리 + 대본(REVIEW.md 틀). 새 서브에이전트 검토를 통과해야 「검토: 통과 …」 줄을 적고 큐에 넣는다.
 # 미리보기와 함께 「## 대본」 앞까지를 보여 준다 — 사용자가 스토리를 알고 보도록(11/20).
 STORY = "story.md"
 HASHTAG_MAX = 5
-MAKE_HINT = "자동 제작이 결과를 못 냈습니다(로그 ~/Library/Logs/withgod-ig-reel-make.log). 답장으로 「다음 릴스 만들어줘」라고 하면 backend/instagram/reels/AUTO.md 대로 만듭니다."
+MAKE_HINT = "자동 제작이 결과를 못 냈습니다(로그 ~/Library/Logs/withgod-ig-reel-make.log). 이 세션에 「다음 릴스 만들어줘」라고 하시면 AUTO.md 대로 만듭니다."
 
 
 def now_utc() -> datetime:
@@ -105,36 +107,47 @@ def log(msg: str) -> None:
     print(datetime.now().astimezone().isoformat(timespec="seconds"), msg, flush=True)
 
 
-def notify(text: str) -> bool:
-    """텔레그램 sendMessage — 보냈으면 True. 알림 실패가 게시를 막지 않는다.
-    tg-notify.sh 는 실패해도 0 으로 끝나서 빈 슬롯 알림이 못 갔는데도 '보냄'으로 적혔다(11/25) — 응답을 직접 본다."""
+def notify(text: str, key: str | None = None) -> bool:
+    """알림은 텔레그램이 아니라 Claude 로 간다(사용자 12/1 "텔레그램 말고 클로드로" — 승인 요청·게시 완료·문제 알림도).
+    launchd 는 Claude 에 직접 알릴 수 없어서 notices.json 에 적어 두고, Claude 예약 실행이 `notices` 로 읽어
+    PushNotification 으로 보낸다. 같은 key 는 덮어쓴다(같은 실패가 10분마다 쌓이지 않게)."""
     try:
-        token, chats = tg_env()
-        if not token or not chats:
-            return False
-        ok = True
-        for chat in chats:
-            cfg = f'url = "https://api.telegram.org/bot{token}/sendMessage"\n'
-            r = subprocess.run(["curl", "-sS", "-K", "-", "--data-urlencode", f"chat_id={chat}",
-                                "--data-urlencode", f"text={text[:4000]}"],
-                               input=cfg, capture_output=True, text=True, timeout=30)
-            ok = ok and '"ok":true' in r.stdout
-        if not ok:
-            log("notify failed: telegram not ok")
-        return ok
+        with notices_lock():
+            items = load_notices()
+            items[key or hashlib.sha256(text.encode()).hexdigest()[:12]] = {
+                "at": now_utc().isoformat(timespec="seconds"), "text": text}
+            save_notices(items)
+        log("notice: " + text.splitlines()[0][:100])
+        return True
     except Exception as exc:
-        log(f"notify failed: {type(exc).__name__}")
+        log(f"notice failed: {type(exc).__name__}")
         return False
 
 
-def tg_env() -> tuple[str, list[str]]:
-    env = {}
-    for line in (REPO / ".env").read_text().splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            k, v = line.split("=", 1)
-            env[k.strip()] = v.strip().strip('"').strip("'")
-    ids = env.get("TELEGRAM_ALLOWED_CHAT_IDS") or env.get("TELEGRAM_CHAT_ID", "")
-    return env.get("TELEGRAM_BOT_TOKEN", ""), [i.strip() for i in ids.split(",") if i.strip()]
+def drop_notices(match) -> None:
+    """풀린 문제의 알림을 지운다(예: 실패하던 게시가 됐다, 비어 있던 슬롯이 찼다) — 낡은 경보가 늦게 가지 않게."""
+    with notices_lock():
+        items = load_notices()
+        left = {k: v for k, v in items.items() if not match(k)}
+        if len(left) != len(items):
+            save_notices(left)
+
+
+def notices_lock():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    f = open(NOTICES_LOCK, "w")
+    fcntl.flock(f, fcntl.LOCK_EX)
+    return f
+
+
+def load_notices() -> dict:
+    return json.loads(NOTICES.read_text()) if NOTICES.exists() else {}
+
+
+def save_notices(items: dict) -> None:
+    tmp = NOTICES.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    tmp.replace(NOTICES)
 
 
 PREVIEW_MAX = 49 * 1024 * 1024  # 이보다 크면(성화 편은 캔버스 결 때문에 100MB 안팎) 720p 미리보기를 따로 만든다
@@ -169,18 +182,28 @@ def unshown(jobs: list[tuple[Path, dict]] | None = None) -> list[tuple[Path, dic
             if not j.get("media_id") and not j.get("approved_at") and not j.get("shown_at")]
 
 
-def print_claude_notice(d: Path, job: dict) -> None:
-    """다 만든 편은 텔레그램이 아니라 Claude 로 알린다(사용자 12/1 "텔레그램으로 알림주지 말고 클로드로").
-    세션이 이 블록대로 SendUserFile 로 영상을, PushNotification 으로 한 줄을 보내고 `shown` 을 부른다(AUTO.md)."""
+def push_line(job: dict, kind: str) -> str:
     due = datetime.fromisoformat(job["due"])
-    head = "고친 편" if job.get("replaced") else "완성"
     title = job["title"] if len(job["title"]) <= 40 else job["title"][:39] + "…"
-    print("\n── Claude 알림(AUTO.md 「Claude 로 알리기」) ──")
+    if kind == "approve":
+        hours = int((due - now_utc()).total_seconds() // 3600)
+        return f"✋ 릴스 「{title}」 승인 대기 — 한국 {kst(due)} 게시(약 {hours}시간 남음). 「올려」라고 답해 주셔야 올라갑니다"
+    if kind == "overdue":
+        return f"⏸ 릴스 「{title}」 승인이 없어 안 올렸습니다(예정 한국 {kst(due)}). 「올려」면 바로 올리고, 「취소」면 치웁니다"
+    head = "고친 편" if job.get("replaced") else "완성"
+    return f"🎬 릴스 「{title}」 {head} — 한국 {kst(due)} 게시 예정. 영상 보고 「올려」 또는 고칠 점을 답해 주세요"
+
+
+def print_claude_notice(d: Path, job: dict, kind: str = "made") -> None:
+    """다 만든 편·승인 요청은 텔레그램이 아니라 Claude 로 알린다(사용자 12/1).
+    세션이 이 블록대로 SendUserFile 로 영상을, PushNotification 으로 한 줄을 보낸다(AUTO.md 「Claude로 알리기」)."""
+    due = datetime.fromisoformat(job["due"])
+    print("\n── Claude 알림(AUTO.md 「Claude로 알리기」) ──")
     print(f"슬롯: {due.astimezone(ET):%Y-%m-%d}  ({et(due)} = 한국 {kst(due)}) [{job['kind']}]")
     print(f"영상: {preview_file(d)}")
-    print(f"알림 한 줄: 🎬 릴스 「{title}」 {head} — 한국 {kst(due)} 게시 예정. 영상 보고 「올려」 또는 고칠 점을 답해 주세요")
+    print(f"알림 한 줄: {push_line(job, kind)}")
     text = story_summary(d)
-    if text:
+    if text and kind == "made":
         print("줄거리:\n" + text.removeprefix("# "))
 
 
@@ -394,6 +417,7 @@ def cmd_add(args) -> int:
         state = load_state()
         if state.get("making", {}).pop(due.isoformat(), None) is not None:
             save_state(state)
+    drop_notices(lambda k: k.endswith(due.isoformat()))  # 「비어 있음」·대비 실행 알림은 풀렸다
     print_claude_notice(dst, job)  # 텔레그램으로는 보내지 않는다(12/1)
     return 0
 
@@ -412,6 +436,49 @@ def cmd_show(args) -> int:
         print("보여 줄 편이 없다")
     for d, j in hits:
         print_claude_notice(d, j)
+    return 0
+
+
+def cmd_notices(args) -> int:
+    """Claude 예약 실행이 사용자에게 알릴 것 — ① 아직 안 보여 준 편 ② 승인 기다리는 편(게시 36시간 안)
+    ③ 승인이 없어 못 올린 편 ④ launchd 가 적어 둔 문제(notices.json). 텔레그램으로는 아무것도 보내지 않는다(12/1).
+    세션이 PushNotification·SendUserFile 로 보낸 뒤 끝에 찍힌 `notices --ack <시각>` 을 부른다."""
+    if args.add:
+        notify(args.add)
+        print("적음")
+        return 0
+    if args.ack:
+        upto = datetime.fromisoformat(args.ack)
+        with notices_lock():
+            items = load_notices()
+            save_notices({k: v for k, v in items.items() if datetime.fromisoformat(v["at"]) > upto})
+        for d, j in unshown():
+            if datetime.fromisoformat(j["added_at"]) <= upto:
+                j["shown_at"] = now_utc().isoformat(timespec="seconds")
+                save_job(d, j)
+        print("처리함")
+        return 0
+    stamp = now_utc().isoformat(timespec="seconds")
+    jobs = []
+    for d, j in queued():
+        if j.get("media_id") or j.get("approved_at"):
+            continue
+        due = datetime.fromisoformat(j["due"])
+        kind = ("overdue" if due <= now_utc() else "made" if not j.get("shown_at")
+                else "approve" if due - now_utc() <= APPROVE_ASK_WITHIN else None)
+        if kind:
+            jobs.append((d, j, kind))
+    problems = sorted(load_notices().values(), key=lambda v: v["at"])
+    if not jobs and not problems:
+        print("알릴 것 없음")
+        return 0
+    for d, j, kind in jobs:
+        print_claude_notice(d, j, kind)
+    if problems:
+        print("\n── 문제(launchd 가 적어 둠) ──")
+        for v in problems:
+            print(f"- [{kst(datetime.fromisoformat(v['at']))}] {v['text']}")
+    print(f"\n보낸 뒤: python3 {Path(__file__).resolve()} notices --ack {stamp}")
     return 0
 
 
@@ -514,10 +581,8 @@ def container_ok(c: InstagramClient, job: dict) -> bool:
 def fail(d: Path, job: dict, stage: str, exc: Exception) -> None:
     msg = f"{type(exc).__name__}: {str(exc)[:300]}"
     log(f"{d.name}: {stage} FAILED {msg}")
-    last = job.get("fail_notified_at")
-    if not last or now_utc() - datetime.fromisoformat(last) >= FAIL_NOTIFY_EVERY:
-        notify(f"🚨 릴스 「{job['title']}」 {stage} 실패 — {msg}\n10분마다 다시 시도합니다(알림은 1시간에 한 번).")
-        job["fail_notified_at"] = now_utc().isoformat(timespec="seconds")
+    notify(f"🚨 릴스 「{job['title']}」 {stage} 실패 — {msg} (10분마다 다시 시도 중, {kst(now_utc())} 기준)",
+           key=f"fail-{d.name}")
     job["last_error"] = msg
     save_job(d, job)
 
@@ -539,7 +604,7 @@ def process(c: InstagramClient, d: Path, job: dict) -> None:
             return
     if now_utc() < due:
         return
-    if not job.get("approved_at"):  # 사용자가 텔레그램으로 승인해야 올린다(11/26) — 컨테이너는 위에서 미리 준비해 둔다
+    if not job.get("approved_at"):  # 사용자가 「올려」라고 승인해야 올린다(11/26) — 컨테이너는 위에서 미리 준비해 둔다
         return
     try:
         mid = c.publish(job["container_id"])
@@ -548,19 +613,15 @@ def process(c: InstagramClient, d: Path, job: dict) -> None:
         return
     job.update(media_id=mid, published_at=now_utc().isoformat(timespec="seconds"))
     save_job(d, job)  # 링크를 못 받아도 두 번 올리지 않게 먼저 적는다
+    drop_notices(lambda k: k == f"fail-{d.name}")
     try:
         job["permalink"] = c.permalink(mid)
     except GraphError:
         job["permalink"] = ""
     save_job(d, job)
-    late = now_utc() - due
-    late_why = ("승인이 게시 시각 뒤에 와서" if datetime.fromisoformat(job["approved_at"]) > due
-                else "이 맥이 꺼져 있었을 수 있음")
-    late_note = f"\n(예정보다 {int(late.total_seconds() // 60)}분 늦게 올라감 — {late_why})" \
-        if late > timedelta(minutes=30) else ""
-    log(f"{d.name}: published {mid} {job['permalink']}")
-    notify(f"🎬 릴스 게시 완료: {job['title']} ({job['kind']})\n{job['permalink']}{late_note}\n"
-           f"앱에서 스토리 공유·댓글 확인해 주세요.")
+    late = int((now_utc() - due).total_seconds() // 60)
+    log(f"{d.name}: published {mid} {job['permalink']}" + (f" ({late}분 늦게)" if late > 30 else ""))
+    # 게시 완료는 알리지 않는다(사용자 12/1 "이것도 안 보내줘도 돼")
     DONE.mkdir(parents=True, exist_ok=True)
     d.rename(DONE / d.name)
 
@@ -579,46 +640,12 @@ def remind_empty(jobs: list[tuple[Path, dict]]) -> None:
                 key = f"{s.isoformat()}#{i}"
                 if left <= lead and key not in sent and (i + 1 == len(REMIND_AT) or left > REMIND_AT[i + 1]):
                     hours = int(left.total_seconds() // 3600)
-                    if notify(f"📭 다음 릴스가 아직 없습니다\n{plan_text(s)}\n"
-                              f"게시 {et(s)} = 한국 {kst(s)} (약 {hours}시간 남음)\n{MAKE_HINT}"):
+                    if notify(f"📭 다음 릴스가 아직 없습니다 — {plan_text(s)}, 게시 {et(s)} = 한국 {kst(s)}"
+                              f"(약 {hours}시간 남음). {MAKE_HINT}", key=f"empty-{s.isoformat()}"):
                         sent[key] = now_utc().isoformat(timespec="seconds")  # 보냈을 때만 — 못 보냈으면 다음 run 에서 다시
                         changed = True
         cutoff = now_utc() - timedelta(days=14)
         for k in [k for k in sent if datetime.fromisoformat(k.split("#")[0]) < cutoff]:
-            del sent[k]
-            changed = True
-        if changed:
-            save_state(state)
-
-
-def remind_approval(jobs: list[tuple[Path, dict]]) -> None:
-    """승인 전인 편: 게시 24·6시간 전에 승인을 청하고, 게시 시각이 지나도 승인이 없으면 한 번 알린다(보냈을 때만 기록)."""
-    with state_lock():
-        state = load_state()
-        sent = state.setdefault("approval_reminded", {})
-        changed = False
-        for d, j in jobs:
-            if j.get("approved_at") or j.get("media_id"):
-                continue
-            due = datetime.fromisoformat(j["due"])
-            left = due - now_utc()
-            hours = int(left.total_seconds() // 3600)
-            msgs = []
-            for i, lead in enumerate(APPROVE_REMIND_AT):
-                if left <= lead and (i + 1 == len(APPROVE_REMIND_AT) or left > APPROVE_REMIND_AT[i + 1]) and left > timedelta(0):
-                    msgs.append((f"{d.name}#{i}", f"✋ 승인 기다리는 릴스: {j['title']} ({j['kind']})\n"
-                                 f"게시 {et(due)} = 한국 {kst(due)} (약 {hours}시간 남음)\n"
-                                 "미리보기는 Claude 앱 「릴스 자동 제작」 세션에 있습니다. 올려도 되면 그 세션이나 여기에 「올려」라고 답해 주세요. "
-                                 "승인 전에는 올라가지 않습니다."))
-            if left <= timedelta(0):
-                msgs.append((f"{d.name}#due", f"⏸ 승인이 없어 {j['title']} 을(를) 올리지 않았습니다(예정 한국 {kst(due)}).\n"
-                             "「올려」라고 답장 주시면 바로 올립니다. 올리지 않으려면 「취소」."))
-            for key, text in msgs[-1:]:  # 여러 단계가 한꺼번에 걸리면(맥이 꺼져 있었다 등) 가장 최근 것만
-                if key not in sent and notify(text):
-                    sent[key] = now_utc().isoformat(timespec="seconds")
-                    changed = True
-        live = {d.name for d, _ in jobs}
-        for k in [k for k in sent if k.split("#")[0] not in live]:
             del sent[k]
             changed = True
         if changed:
@@ -639,7 +666,7 @@ def find_job(slot: str | None, unapproved: bool = False) -> tuple[Path, dict] | 
 
 
 def cmd_approve(args) -> int:
-    """사용자가 텔레그램 등으로 「올려」라고 했을 때 — 그 편을 승인해 예정 시각(지났으면 다음 run)에 올리게 한다."""
+    """사용자가 Claude 세션 등에서 「올려」라고 했을 때 — 그 편을 승인해 예정 시각(지났으면 다음 run)에 올리게 한다."""
     hit = find_job(args.slot, unapproved=True)
     if not hit:
         print("승인할 편이 없다")
@@ -682,8 +709,8 @@ def auto_start(dry: bool = False) -> None:
                 continue
             if not (AUTO_DIR / AUTO_DOC).exists() or not Path(CLAUDE).exists():
                 state.setdefault("fallback", {})[key] = now_utc().isoformat(timespec="seconds")
-                notify(f"⚠️ 릴스 자동 제작을 띄우지 못했습니다(워크트리 {AUTO_DIR} 또는 claude 없음)\n{plan_text(s)}\n"
-                       f"게시 {et(s)} = 한국 {kst(s)}")
+                notify(f"⚠️ 릴스 자동 제작을 띄우지 못했습니다(워크트리 {AUTO_DIR} 또는 claude 없음) — {plan_text(s)}, "
+                       f"게시 {et(s)} = 한국 {kst(s)}", key=f"auto-{key}")
                 continue
             env = {k: v for k, v in os.environ.items() if not k.startswith("ANTHROPIC_")}  # 구독(OAuth)으로
             env["PATH"] = f"{Path(CLAUDE).parent}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
@@ -699,9 +726,9 @@ def auto_start(dry: bool = False) -> None:
             state.setdefault("making", {})[key] = {"at": now, "by": "launchd 대비"}
             state.setdefault("fallback", {})[key] = now
             log(f"auto_start {day}")
-            notify(f"⚠️ 릴스가 게시 {int(left.total_seconds() // 3600)}시간 전인데 아직 없어 직접 만들기 시작했습니다"
-                   f"(데스크 예약 실행이 돌지 않았습니다 — 앱이 꺼져 있었을 수 있음).\n{plan_text(s)}\n"
-                   f"게시 {et(s)} = 한국 {kst(s)}. 다 된 영상은 Claude 앱의 다음 「릴스 자동 제작」 실행이 보여 드립니다.")
+            notify(f"⚠️ 릴스가 게시 {int(left.total_seconds() // 3600)}시간 전인데 아직 없어 launchd 가 대신 만들기 시작했습니다"
+                   f"(데스크 예약 실행이 돌지 않았습니다 — 앱이 꺼져 있었을 수 있음). {plan_text(s)}, "
+                   f"게시 {et(s)} = 한국 {kst(s)}", key=f"auto-{key}")
         cutoff = now_utc() - timedelta(days=14)
         for bucket in ("making", "fallback"):
             for k in [k for k in state.get(bucket, {}) if datetime.fromisoformat(k) < cutoff]:
@@ -711,9 +738,7 @@ def auto_start(dry: bool = False) -> None:
 
 def cmd_next(args) -> int:
     """자동 제작의 첫 단계 — 앞으로 within 시간 안의 빈 슬롯 중 아무도 만들고 있지 않은 첫 슬롯을 JSON 한 줄로.
-    --claim 이면 그 슬롯을 「제작 중」으로 표시한다(4시간 뒤 풀림, add 하면 지워짐). 없으면 {"slot": null}.
-    unshown 은 아직 Claude 로 보여 주지 않은 승인 전 편의 ET 날짜 — 있으면 `show` 로 먼저 보여 준다."""
-    show_list = [f"{datetime.fromisoformat(j['due']).astimezone(ET):%Y-%m-%d}" for _, j in unshown()]
+    --claim 이면 그 슬롯을 「제작 중」으로 표시한다(4시간 뒤 풀림, add 하면 지워짐). 없으면 {"slot": null}."""
     with state_lock():
         state = load_state()
         for s in empty_slots(timedelta(hours=args.within)):
@@ -727,10 +752,9 @@ def cmd_next(args) -> int:
                 state.setdefault("making", {})[s.isoformat()] = {"at": now_utc().isoformat(timespec="seconds"),
                                                                  "by": args.by}
                 save_state(state)
-            out["unshown"] = show_list
             print(json.dumps(out, ensure_ascii=False))
             return 0
-    print(json.dumps({"slot": None, "unshown": show_list}, ensure_ascii=False))
+    print(json.dumps({"slot": None}))
     return 0
 
 
@@ -763,7 +787,6 @@ def cmd_run(_args) -> int:
     except Exception as exc:  # 대비 실행이 게시·알림을 막지 않게
         log(f"auto_start failed: {type(exc).__name__}: {exc}")
     remind_empty(queued())
-    remind_approval(queued())
     return 0
 
 
@@ -805,6 +828,9 @@ def main() -> int:
     a.add_argument("--replace", action="store_true", help="그 슬롯의 아직 안 올라간 편을 고친 편으로 바꾼다(피드백 반영)")
     sw = sub.add_parser("show", help="Claude 로 보여 줄 알림 블록(날짜 없으면 아직 안 보여 준 편 모두)")
     sw.add_argument("slot", nargs="?", help="ET 날짜 YYYY-MM-DD")
+    nt = sub.add_parser("notices", help="Claude 로 알릴 것(안 보여 준 편·승인 요청·못 올린 편·문제)")
+    nt.add_argument("--ack", metavar="시각", help="보낸 뒤 — 목록 끝에 찍힌 시각까지를 처리 표시")
+    nt.add_argument("--add", metavar="문장", help="문제 알림을 적어 둔다(Claude 로 바로 알릴 수 없는 세션용)")
     sd = sub.add_parser("shown", help="Claude 로 보여 줬다고 적기")
     sd.add_argument("slot", help="ET 날짜 YYYY-MM-DD")
     sub.add_parser("status")
@@ -823,7 +849,7 @@ def main() -> int:
     sub.add_parser("run")
     sub.add_parser("install")
     args = ap.parse_args()
-    return {"add": cmd_add, "status": cmd_status, "show": cmd_show, "shown": cmd_shown, "run": cmd_run, "install": cmd_install,
+    return {"add": cmd_add, "status": cmd_status, "show": cmd_show, "shown": cmd_shown, "notices": cmd_notices, "run": cmd_run, "install": cmd_install,
             "next": cmd_next, "release": cmd_release, "approve": cmd_approve, "cancel": cmd_cancel,
             "auto-check": lambda _a: auto_start(dry=True) or 0}[args.cmd](args)
 
