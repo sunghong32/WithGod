@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from instagram import daily_post
+from instagram import daily_post, post_check
 from instagram.caption import (
     APP_LINE, CAPTION_MAX, build_caption, display_ref, find_caption_problems, find_copy_problems, search_line,
     find_line_problems, find_post_problems, find_slide_problems,
@@ -387,7 +387,8 @@ class RunTest(unittest.TestCase):
         self.assertEqual(rows[0]["date"], "2026-11-12")
         self.assertEqual(rows[0]["permalink"], "https://www.instagram.com/p/x/")
         self.assertFalse((self.cfg.state_dir / "pending.json").exists())
-        self.assertTrue(self.sent[-1][0].startswith("✅"))
+        self.assertEqual(self.sent, [])  # 게시 완료는 텔레그램 X(12/1) — 맥의 post_check 가 Claude 로 알린다
+        self.assertEqual(out["runway"], 60)
         with self.assertRaises(daily_post.Skip):
             daily_post.run(self.cfg, self.deps)  # 같은 날 두 번째 실행
         create = next(c for c in self.fake.calls if c[1] == "17841/media")
@@ -425,9 +426,8 @@ class RunTest(unittest.TestCase):
 
     def test_too_late_is_skipped(self):
         self.now = datetime(2026, 11, 12, 19, 30, tzinfo=timezone.utc)  # 14:30 ET
-        with self.assertRaises(daily_post.Skip) as ctx:
+        with self.assertRaises(daily_post.Skip):
             daily_post.run(self.cfg, self.deps)
-        self.assertTrue(ctx.exception.notify)
         self.assertEqual(daily_post.run(self.cfg, self.deps, day=date(2026, 11, 12))["status"], "dry-run")
 
     def test_unreachable_image_fails(self):
@@ -486,6 +486,132 @@ class RunTest(unittest.TestCase):
         self.assertEqual(cfg.api_host, "https://graph.facebook.com")
         with self.assertRaises(ValueError):
             daily_post.Config.from_env({"IG_MODE": "yes"})
+
+    # ── main: 텔레그램은 실패만(사용자 12/1) ──
+    def _main(self, *argv, **env):
+        base = {"IG_MODE": self.cfg.mode, "IG_STATE_DIR": str(self.cfg.state_dir), "IG_MANIFEST": str(self.cfg.manifest),
+                "IG_ACCESS_TOKEN": self.cfg.token, "IG_USER_ID": "17841", "TG_TOKEN": "t", "TG_CHAT_IDS": "1"}
+        with patch.dict(os.environ, {**base, **env}, clear=True):
+            return daily_post.main(list(argv), deps=self.deps)
+
+    def test_main_live_success_sends_no_telegram(self):
+        self.cfg.mode, self.cfg.token = "live", "T"
+        self.assertEqual(self._main(), 0)
+        self.assertEqual(len(json.loads((self.cfg.state_dir / "posted.json").read_text())), 1)
+        self.assertEqual(self.sent, [])
+
+    def test_main_skips_send_no_telegram(self):
+        self.cfg.mode, self.cfg.token = "live", "T"
+        self._main()
+        self.assertEqual(self._main(), 0)  # 이미 올린 날
+        self.now = datetime(2026, 11, 13, 19, 30, tzinfo=timezone.utc)  # 11/13 14:30 ET — 너무 늦음
+        self.assertEqual(self._main(), 0)
+        self.assertEqual(self.sent, [])
+        self.assertEqual(len(json.loads((self.cfg.state_dir / "posted.json").read_text())), 1)
+
+    def test_main_failure_is_the_only_telegram(self):
+        self.cfg.mode = "live"  # 토큰 없음 → 실패
+        self.assertEqual(self._main(), daily_post.EXIT_REPORTED_FAILURE)
+        self.assertEqual(len(self.sent), 1)
+        self.assertTrue(self.sent[0][0].startswith("🚨 인스타 게시 실패(live)"))
+        self.sent.clear()
+        self.assertEqual(self._main("--no-telegram"), 1)  # 알리지 않았으니 systemd OnFailure 가 알린다
+        self.assertEqual(self.sent, [])
+        self.deps.telegram = lambda cfg, text, photos: False  # 알림까지 실패
+        self.assertEqual(self._main(), 1)
+
+    def test_main_dry_run_preview_unchanged(self):
+        self.assertEqual(self._main("--date", "2026-11-12"), 0)
+        self.assertEqual(len(self.sent), 2)  # 손으로 돌린 dry-run 은 카드·캡션 미리보기
+        self.assertIn("dry-run", self.sent[0][0])
+        self.sent.clear()
+        self.assertEqual(self._main("--date", "2026-11-12", "--no-telegram"), 0)
+        self.assertEqual(self.sent, [])
+
+
+class PostCheckTest(unittest.TestCase):
+    """맥의 Claude 예약 작업이 부르는 게시 확인 — 계정 최근 게시물로 그날 몫이 올라갔는지."""
+
+    DAY = date(2026, 11, 12)  # 07:00 EST = 12:00 UTC = 21:00 KST
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        fake_manifest(Path(self.dir.name) / "m.json")
+        self.manifest = json.loads((Path(self.dir.name) / "m.json").read_text())
+        self.expected = app_verse_for(self.DAY).verse_id
+        e = self.manifest["posts"][self.expected]
+        e.update(display_ref="Psalm 34:18", hook="For the days you look fine.", kicker="When you’re falling apart")
+        self.caption = f"{e['hook']}\n\n“The LORD is near.”\n{e['display_ref']} (WEB)\n\n#bibleverse"
+        self.media = []
+        self.fake = FakeGraph({("GET", "17841/media"): lambda: {"data": self.media}})
+        self.client = InstagramClient("SECRET", "17841", opener=self.fake, sleep=lambda s: None)
+        self.now = datetime(2026, 11, 12, 12, 31, tzinfo=timezone.utc)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def item(self, ts, caption="", media_type="CAROUSEL_ALBUM", product="FEED", link="https://www.instagram.com/p/x/"):
+        return {"id": "M", "caption": caption, "media_type": media_type, "media_product_type": product,
+                "permalink": link, "timestamp": ts}
+
+    def check(self):
+        return post_check.check(self.client, self.manifest, self.DAY, self.now)
+
+    def test_check_day_is_latest_7am_et(self):
+        utc = lambda *a: datetime(*a, tzinfo=timezone.utc)  # noqa: E731
+        self.assertEqual(post_check.check_day(utc(2026, 12, 1, 12, 30)), date(2026, 12, 1))   # 21:30 KST
+        self.assertEqual(post_check.check_day(utc(2026, 12, 2, 4, 0)), date(2026, 12, 1))    # 다음 날 13:00 KST(23:00 ET)
+        self.assertEqual(post_check.check_day(utc(2026, 12, 2, 6, 0)), date(2026, 12, 1))    # 미국 자정 넘김, 07:00 전
+        self.assertEqual(post_check.check_day(utc(2026, 7, 1, 11, 30)), date(2026, 7, 1))    # 서머타임 07:30 EDT
+
+    def test_posted(self):
+        self.media = [self.item("2026-11-12T20:00:00+0000", "Story.", "VIDEO", "REELS"),  # 릴스는 빼고
+                      self.item("2026-11-12T12:00:27+0000", self.caption),
+                      self.item("2026-11-11T12:00:20+0000", self.caption, link="https://www.instagram.com/p/old/")]
+        res = self.check()
+        self.assertEqual((res.status, res.exit_code, res.verse_id), ("posted", 0, self.expected))
+        ko = self.manifest["posts"][self.expected]["ko_reference"]
+        self.assertEqual(res.notice, f"✅ 인스타 게시 완료(11/12) — {ko} 「When you’re falling apart」 · https://www.instagram.com/p/x/")
+        self.assertLessEqual(len(res.notice), 200)
+        call = self.fake.calls[0]
+        self.assertEqual(call[2]["limit"], "15")
+        self.assertIn("media_product_type", call[2]["fields"])
+
+    def test_runway_warning_and_substitute(self):
+        third = app_verse_for(self.DAY + timedelta(days=3)).verse_id
+        del self.manifest["posts"][third]
+        other = next(v for v in self.manifest["posts"] if v != self.expected)
+        self.manifest["posts"][other].update(display_ref="Isaiah 41:10", hook="Not alone today.")
+        self.media = [self.item("2026-11-12T12:00:27+0000", "Not alone today.\n\nIsaiah 41:10")]
+        res = self.check()
+        self.assertEqual((res.status, res.verse_id, res.runway), ("posted", other, 3))
+        self.assertIn("대신 올라감", res.notice)
+        self.assertIn("카드 준비 11/14 까지(3일) — 다음 묶음 만들 때", res.notice)
+
+    def test_missing(self):
+        self.media = [self.item("2026-11-12T20:00:00+0000", "Story.", "VIDEO", "REELS"),
+                      self.item("2026-11-11T12:00:20+0000", self.caption)]
+        res = self.check()
+        self.assertEqual((res.status, res.exit_code), ("missing", 2))
+        self.assertTrue(res.notice.startswith("🚨 오늘 인스타 게시 확인 안 됨 — 11/12(목) 07:00 ET = 21:00 KST"))
+        self.now = datetime(2026, 11, 12, 12, 5, tzinfo=timezone.utc)  # 07:05 ET — 아직 올리는 중일 수 있다
+        self.assertEqual(self.check().status, "pending")
+
+    def test_api_error_hides_token(self):
+        self.fake.routes[("GET", "17841/media")] = http_error(400, "Invalid OAuth access token")
+        res = self.check()
+        self.assertEqual((res.status, res.exit_code), ("error", 1))
+        self.assertNotIn("SECRET", res.notice)
+        self.assertTrue(res.notice.startswith("⚠️ 인스타 게시 확인 못 함 — Graph API"))
+
+    def test_host_without_scheme(self):
+        # 이 맥의 secrets/instagram.json 은 api_host 가 "graph.facebook.com" — 그대로 쓰면 urllib 가 토큰 든 URL 을 예외로 찍었다
+        self.assertEqual(InstagramClient("T", host="graph.facebook.com").host, "https://graph.facebook.com")
+        self.assertTrue(InstagramClient("T", host="graph.instagram.com").instagram_login)
+        secret = Path(self.dir.name) / "s.json"
+        secret.write_text(json.dumps({"access_token": "T", "ig_user_id": 17841, "api_host": "graph.facebook.com"}))
+        client = post_check.client_from_secret(secret)
+        self.assertEqual((client.host, client.user_id), ("https://graph.facebook.com", "17841"))
 
 
 @unittest.skipUnless(MANIFEST.exists(), "매니페스트 없음(scripts/build_ig_daily_posts.py)")

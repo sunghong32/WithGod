@@ -73,7 +73,9 @@ class InstagramClient:
         self.token = token
         self.user_id = user_id
         self.version = version
-        self.host = host.rstrip("/")
+        host = host.strip().rstrip("/")
+        # scheme 없는 호스트("graph.facebook.com")는 urllib 가 URL 째로 ValueError 를 내는데, 그 URL 에 토큰이 들어 있다
+        self.host = host if "://" in host else f"https://{host}"
         self._open = opener
         self._sleep = sleep
 
@@ -194,6 +196,14 @@ class InstagramClient:
 
     def permalink(self, media_id: str) -> str:
         return str(self._request("GET", media_id, {"fields": "permalink"}).get("permalink", ""))
+
+    def recent_media(self, limit: int = 15) -> list[dict]:
+        """계정의 최근 게시물(새것부터) — 게시 확인용. timestamp 는 `2026-12-01T12:00:27+0000` 꼴,
+        media_product_type 은 FEED(캐러셀·사진)·REELS 등."""
+        out = self._request("GET", f"{self.ensure_user_id()}/media",
+                            {"fields": "id,caption,media_type,media_product_type,permalink,timestamp",
+                             "limit": str(limit)})
+        return list(out.get("data") or [])
 
     # ── 토큰 ──
     def refresh_token(self) -> tuple[str, int]:
