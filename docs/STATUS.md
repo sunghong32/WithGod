@@ -4,7 +4,7 @@
 > **작업을 완료하면 「지금 상태」와 「최근 변경 이력」을 갱신할 것.** 낡으면 신뢰가 무너진다.
 > ⚠️ 이 파일은 세션 시작 시 통째로 주입된다. **20KB 아래로 유지할 것** —
 > 완료 이력은 `CHANGELOG.md` 나 git history 로 넘긴다.
-> 최종 갱신: 2026-11-26 · 브랜치: `app-develop`
+> 최종 갱신: 2026-12-01 · 브랜치: `app-develop`
 
 ## 한 줄
 
@@ -66,18 +66,15 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
 
 ## 진행/예정
 
-- [x] **#92 iOS 안내 모달 겹침 → 홈 먹통 — 수정·배포 완료(11/18, PR #93).** iOS 는 모달을 하나만 present 하고, 거절된 RN Modal 은 보이지 않는
-      전체 화면 호스트로 남아 터치를 다 먹는다. 수정은 `useModalTurn` 차례표 — **앱이 스스로 띄우는 새 모달은 이걸 거칠 것.**
-      OTA 는 수정만(브랜치 `ota/1.6.1-modal-turn`·`ota/1.6.0-modal-turn` = 각 runtime 의 마지막 코드 + 수정, #79 안 실음), iOS·Android 같은 번들.
-      Android 는 이 버그가 없지만 플랫폼끼리 코드가 갈리지 않게 같이 냈다 — 에뮬레이터(로컬 릴리스 APK)에서 동의창→업데이트→프라이밍 차례·홈 입력 확인
-- [x] **앱 받기 링크(/get) 클릭 집계 — 운영 배포 완료(11/16, PR #83 `9dd92b4`).** 웹이 리다이렉트 뒤(`after()`) 백엔드
-      `POST /admin/analytics/link-clicks`(관리 키)로 src·기기·하루짜리 방문자 해시(IP 원문 안 보냄)를 남기고, 어드민 「앱 받기 링크 클릭」
-      카드가 출처별 클릭·방문자·최근 20건을 보여 준다(미리보기 봇 제외). 외부에 거는 링크는 `/get?src=<출처>`(예: 인스타 DM `ig-dm`)
+- [x] **#92 iOS 모달 겹침 → 홈 먹통 — 배포 완료(11/18, PR #93).** **앱이 스스로 띄우는 새 모달은 `useModalTurn` 차례표를 거칠 것**(iOS 는 모달 하나만 present). 자세한 건 PR
+- [x] **앱 받기 링크(/get) 클릭 집계 — 배포 완료(11/16, PR #83).** 어드민 「앱 받기 링크 클릭」 카드. 외부에 거는 링크는 `/get?src=<출처>`(예: 인스타 DM `ig-dm`)
 - [ ] **인스타 Daily Verse 자동 게시(#62) — 11/12 07:00 ET(21:00 KST)부터 live, 하루 하나.** 앱 오늘의 말씀과 같은 말씀을 캐러셀로:
       표지(위에서부터 「Daily Bible Verse」·감정 스티커·말씀 한 줄·장절, 오늘의 한 단어는 아래에 옅게, 11/23~) · 말씀 전문(표지가 절 전체면 뺌) · 앱 영어 풀이(AI 표기), 수·일요일엔 앱 안내 장. 모든 장은 분위기
       (주제 태그 → 위로·소망·평안·지혜·기쁨)대로 색·배경 요소를 맞춘다. 그림·사진은 안 쓴다(성경 시대 그림은 월요일 릴스 몫). 운영 서버
-      `with-god-ig-post.timer`(07:00 America/New_York) → `python -m instagram.daily_post`, 설정 `/etc/with-god-ig.env`, 기록 `/var/lib/with-god-ig/`,
-      결과는 텔레그램. 지난 날 다시 올리기는 `--date YYYY-MM-DD --force`. 카피는 **이 맥에서 2주치씩** 앞서 쓴다 — 지금 12/11 까지 준비(11/19), 알림의 「준비된 날」이 7일 아래면 다음 묶음.
+      `with-god-ig-post.timer`(07:00 America/New_York) → `python -m instagram.daily_post`, 설정 `/etc/with-god-ig.env`, 기록 `/var/lib/with-god-ig/`.
+      **알림(12/1 사용자 결정): 텔레그램은 게시 실패만, 게시 완료는 Claude 앱 알림** — 이 맥 예약 작업 `withgod-ig-post-check`(매일 21:30 KST)이
+      `instagram.post_check`(전용 클론 `~/.local/share/withgod-ig-post-check/repo`)로 계정 최근 게시물(Graph API)을 보고 한 줄 푸시. 지난 날 다시 올리기는 `--date YYYY-MM-DD --force`,
+      손으로 확인만 할 땐 `--no-telegram --print`. 카피는 **이 맥에서 2주치씩** 앞서 쓴다 — 지금 12/11 까지 준비(11/19), Claude 알림에 「다음 묶음 만들 때」(7일 아래)가 붙으면 다음 묶음.
       카피 `backend/instagram/copy_en.json`(`word`·표지 한 줄 `line` 포함 — 본문 그대로, 자르면 …)은 세션에서 직접 쓴다(API 금지), 렌더 `scripts/build_ig_daily_posts.py`, 업로드는 `--upload`(boto3) 또는 aws cli. 캡션은 해시태그 5개(`#bibleverse` 포함, 주제 짝 태그는 `caption.TOPIC_PAIRS`) + 카드 라벨로 만든 검색어 줄(11/19). 요령은 메모리 `instagram-account`
 - [ ] **인스타 릴스 월·수·금 19:00 ET(한국 다음 날 09:00, 서머타임엔 08:00) — 큐 + 이 맥 launchd(11/17~).** 월 성경 인물 이야기 · 수 앱 시연(시리즈 「Mia」, `mia.py`) ·
       금 번갈아(그 시절 생활 → 성화 읽기 → 찬송가 이야기 → 오래된 기도문), 대림절(11/29~12/24) 특집 · 오늘의 말씀 재탕 없음(사용자 결정 11/13).
@@ -91,10 +88,9 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
       `reel_queue.py status` 로 슬롯·차례 확인. 올린 편: 엘리야 · 한나 · Mia 1화 · 탕자 · 마르다 · Mia 2화(11/26 09:02 KST) · 찬송가 링카르트(금 11/27 큐, 11/26 제작) · 사가랴·엘리사벳(월 11/30 슬롯, 12/1 16:42 KST 늦게 게시 — 음악 밝게·천사 보이게 고침) · Mia 3화 「Behind」(수 12/2 큐, 11/30 자동 제작 — 승인됨). **금 12/4 생활 편부터 비어 있다.**
       **첫 3초 규칙(11/19)**: 0초 큰 첫 문장(`hook`)·2.5초 안 컷 또는 밀기·첫 8초 자막 빈 틈 없음(finish.py 검사). 해시태그 5개(`#bibleverse` 포함, add 검사). README 「첫 3초」「캡션」
       **대본 검토(11/20, 사용자 "피드백 없이 완전 자동")**: 메시지 한 줄 → `story.md` → 새 서브에이전트가 `REVIEW.md` 로 검토 → 통과해야 렌더링·큐(`검토: 통과` 줄 없으면 add 거절). 미리보기에 한국어 줄거리. 스킬 `withgod-reel`.
-- [x] **인스타 런칭 게시물 — 끝(11/12, 7개).** 오늘의 말씀과 겹치는 말씀 카드 2개(06·04)는 사용자 결정으로 뺐고, 남은 4개는 11/12 오전에 바로 게시.
-      결과물·생성기 `docs/instagram/launch/`·`tools/make_launch_posts.py`, 게시 기록 `launch/posted.json`. 상단 고정(소개·사용법·잠 못 드는 밤) 완료(11/12, 앱에서 사용자가). launchd plist 는 지워도 된다
-- [x] `data/langs/unsuitable_refs.json` 명작 오탐(마 6:34·시 71:20·잠 18:21) — #101 에서 `languages._CURATED_SUITABLE` 로 되살림.
-      오늘의 말씀 376개·인기 말씀이 모두 추천 가능한지 `tests/test_recommend.py` 가 지킨다
+- [x] **인스타 런칭 게시물 — 끝(11/12, 7개, 상단 고정 완료).** `docs/instagram/launch/`(기록 `posted.json`). 예약 묶음이 다 올라가 launchd `withgod-ig-launch`(해마다 11/12·13)는
+      보낼 게 없다 — plist 는 지워도 된다. `post_launch.py` 를 다시 쓰면 성공 요약 텔레그램부터 뺄 것(12/1 규칙)
+- [x] 추천 부적합 목록 명작 오탐 — #101 `languages._CURATED_SUITABLE`, 오늘의 말씀·인기 말씀 추천 가능 여부는 `tests/test_recommend.py` 가 지킨다
 - [ ] `verses.csv` 따옴표 잔여 11%·공백 8.7%(9월 측정) — #44 는 본문 대조만 했으니 다시 잴 것
 - [ ] 번역본 검토 — 개역한글(1961) 어휘가 카드 이해를 막는다(793개 중 22%).
       「권고」眷顧를 勸告로 읽는 동음이의 오독이 특히 나쁘다. 현대 번역본은 저작권 협의 필요
@@ -150,6 +146,7 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
 
 ## 최근 변경 이력
 
+- 2026-12-01 인스타 Daily Verse 알림(사용자 지시) — 텔레그램은 게시 실패만, 게시 완료는 맥 예약 작업 `withgod-ig-post-check`(21:30 KST)이 Graph API 로 확인해 Claude 알림
 - 2026-12-01 릴스 알림 텔레그램 → Claude(사용자 지시) — 완성·승인 요청·문제를 예약 실행이 푸시, 게시 완료 알림 없앰(AUTO.md)
 - 2026-12-01 릴스 사가랴 음악 v2 — 사용자 "성스러운데 좀 어둡다" → 옥타브 내림 제거·피카르디 3도(REVIEW F-음악) · 천사 장면을 천사가 보이는 세로 그림으로(REVIEW F-인물) · 마무리 틀 돌려 쓰기 REVIEW M6(금 12/4 편부터)
 - 2026-11-30 릴스 Mia 3화(수 12/2 큐) — 예약 실행은 앱 녹화를 Android 에뮬레이터로(README)

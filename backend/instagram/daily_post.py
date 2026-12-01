@@ -5,9 +5,12 @@
     python -m instagram.daily_post --mark-posted psa-34-18,isa-41-10  # 손으로 올린 말씀 기록(대신 올릴 후보에서 뺀다)
 
 흐름: 그날 말씀 고르기(앱 오늘의 말씀과 같게) → 매니페스트에서 캡션·이미지 키 → S3 presigned URL(1시간) →
-URL 이 밖에서 받아지는지 확인 → [live] 컨테이너 생성 → 상태 확인 → media_publish → 퍼머링크 → 기록 → 텔레그램.
+URL 이 밖에서 받아지는지 확인 → [live] 컨테이너 생성 → 상태 확인 → media_publish → 퍼머링크 → 기록.
 dry-run 은 API 호출 직전까지 가고(토큰이 있으면 /me 확인·갱신은 한다 — 토큰은 쓰지 않아도 60일 뒤 죽는다),
-카드와 캡션을 텔레그램으로 보내 그날 무엇이 올라갈지 보여 준다.
+카드와 캡션을 텔레그램으로 보내 그날 무엇이 올라갈지 보여 준다(손으로 돌릴 때만 — 확인만 하려면 `--no-telegram --print`).
+
+**텔레그램은 실패만 보낸다(사용자 12/1 — 텔레그램은 서비스 오류만).** 게시 완료·건너뜀은 로그에만 남긴다.
+「게시 완료」 알림은 이 맥의 Claude 예약 작업이 계정의 최근 게시물을 보고 Claude 앱으로 보낸다(`post_check.py`).
 
 설정(env, 운영은 systemd EnvironmentFile):
   IG_MODE=dry-run|live      IG_ACCESS_TOKEN  IG_USER_ID  IG_GRAPH_VERSION(기본 v27.0)
@@ -15,7 +18,7 @@ dry-run 은 API 호출 직전까지 가고(토큰이 있으면 /me 확인·갱�
   60일 토큰을 상태 디렉터리에서 갱신하고 IG_USER_ID 를 비워도 /me 로 안다)
   IG_S3_BUCKET  IG_S3_REGION(기본 ap-northeast-2)  IG_STATE_DIR(기본 systemd STATE_DIRECTORY)
   IG_LATE_LIMIT_HOURS(기본 6 — 07:00 에서 이만큼 지나면 그날은 건너뛴다)
-  TG_TOKEN  TG_CHAT_IDS(쉼표 구분) — 서버의 장애 알림과 같은 봇
+  TG_TOKEN  TG_CHAT_IDS(쉼표 구분) — 서버의 장애 알림과 같은 봇(게시 실패·손으로 돌린 dry-run 만)
 """
 from __future__ import annotations
 
@@ -218,11 +221,8 @@ def default_deps() -> Deps:
 # ── 실행 ──────────────────────────────────────────────────────────
 
 class Skip(Exception):
-    """그날은 올리지 않는다(이미 올림·너무 늦음). 실패가 아니다. notify 면 텔레그램으로 알린다."""
-
-    def __init__(self, message: str, notify: bool = False) -> None:
-        super().__init__(message)
-        self.notify = notify
+    """그날은 올리지 않는다(시작일 전·이미 올림·너무 늦음). 실패가 아니라 텔레그램으로 알리지 않는다 —
+    너무 늦어 못 올린 날은 맥의 게시 확인(post_check.py)이 「확인 안 됨」으로 Claude 에 알린다."""
 
 
 def post_images(entry: dict) -> list[str]:
@@ -278,7 +278,8 @@ def plan(cfg: Config, day: date, state: State) -> dict:
 
 def run(cfg: Config, deps: Deps, *, day: date | None = None, force: bool = False,
         notify: bool = True) -> dict:
-    """한 번 실행. 결과 dict(status: posted|dry-run|skipped). 실패는 예외."""
+    """한 번 실행. 결과 dict(status: posted|dry-run). 건너뛸 날은 Skip, 실패는 예외.
+    notify 는 dry-run 미리보기만 — live 게시 완료는 텔레그램으로 보내지 않는다."""
     now = deps.now()
     local_now = now.astimezone(POST_TZ)
     explicit_day = day is not None
@@ -294,7 +295,7 @@ def run(cfg: Config, deps: Deps, *, day: date | None = None, force: bool = False
     if not explicit_day and not force:
         due = datetime.combine(day, POST_TIME, tzinfo=POST_TZ)
         if local_now - due > cfg.late_limit:
-            raise Skip(f"게시 시각({due:%H:%M} ET)에서 {cfg.late_limit} 넘게 지났다 — 그날은 건너뜀", notify=True)
+            raise Skip(f"게시 시각({due:%H:%M} ET)에서 {cfg.late_limit} 넘게 지났다 — 그날은 건너뜀")
 
     p = plan(cfg, day, state)
     e = p["entry"]
@@ -358,9 +359,10 @@ def run(cfg: Config, deps: Deps, *, day: date | None = None, force: bool = False
                   "permalink": permalink, "posted_at": deps.now().isoformat(timespec="seconds"),
                   "source": "auto"})
     state.set_pending(None)
-    if notify:
-        deps.telegram(cfg, f"✅ 인스타 게시 완료 — {head}\n{permalink or media_id}\n토큰: {token_note}\n{ready}", [])
-    return {"status": "posted", "verse_id": p["verse_id"], "media_id": media_id, "permalink": permalink}
+    # 게시 완료는 텔레그램으로 보내지 않는다(12/1) — 맥의 Claude 예약 작업이 계정을 보고 Claude 앱으로 알린다.
+    log.info("게시 완료 — %s · %s · 토큰: %s · %s", head, permalink or media_id, token_note, ready)
+    return {"status": "posted", "verse_id": p["verse_id"], "media_id": media_id, "permalink": permalink,
+            "runway": p["runway"]}
 
 
 def _token(cfg: Config, deps: Deps, now: datetime) -> tuple[str, InstagramClient | None]:
@@ -409,7 +411,7 @@ def mark_posted(cfg: Config, verse_ids: list[str], day: date) -> None:
                       "source": "manual"})
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, deps: Deps | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser(description="Daily Verse 인스타 게시 (이슈 #62)")
     ap.add_argument("--date", type=date.fromisoformat, help="이 날짜(미국 동부) 몫. 늦음 검사를 건너뛴다")
@@ -431,21 +433,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(ids)}개 기록 → {cfg.state_dir / 'posted.json'}")
         return 0
 
-    deps = default_deps()
-    lock = open(cfg.state_dir / "lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        log.error("다른 실행이 진행 중이다")
-        return 1
+    deps = deps or default_deps()
+    with open(cfg.state_dir / "lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            log.error("다른 실행이 진행 중이다")
+            return 1
+        return _run_and_report(cfg, deps, args)
+
+
+def _run_and_report(cfg: Config, deps: Deps, args: argparse.Namespace) -> int:
+    """실행하고 결과를 알린다 — 텔레그램은 실패만(12/1). 게시 완료·건너뜀은 로그에만."""
     try:
         result = run(cfg, deps, day=args.date, force=args.force, notify=not args.no_telegram)
     except Skip as exc:
-        log.info("건너뜀: %s", exc)
-        if exc.notify and not args.no_telegram:
-            deps.telegram(cfg, f"⏭ 인스타 게시 건너뜀 — {exc}", [])
+        log.info("건너뜀: %s", exc)  # 실패가 아니라 텔레그램 X(12/1)
         return 0
-    except Exception as exc:  # noqa: BLE001 — 무엇이든 알리고 끝낸다
+    except Exception as exc:  # noqa: BLE001 — 실패만 텔레그램으로 알린다
         log.exception("인스타 게시 실패")
         if args.no_telegram:
             return 1
