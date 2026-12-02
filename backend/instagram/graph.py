@@ -201,9 +201,38 @@ class InstagramClient:
         """계정의 최근 게시물(새것부터) — 게시 확인용. timestamp 는 `2026-12-01T12:00:27+0000` 꼴,
         media_product_type 은 FEED(캐러셀·사진)·REELS 등."""
         out = self._request("GET", f"{self.ensure_user_id()}/media",
-                            {"fields": "id,caption,media_type,media_product_type,permalink,timestamp",
+                            {"fields": "id,caption,media_type,media_product_type,permalink,timestamp,comments_count",
                              "limit": str(limit)})
         return list(out.get("data") or [])
+
+    # ── 댓글 (권한 instagram_manage_comments — 운영 토큰에 있다, 12/2 확인) ──
+    # 답글은 최상위 댓글에만 달 수 있다(인스타 스레드는 한 단계). 답글에 답하려면 그 최상위 댓글(parent_id)에 단다.
+    _REPLY_FIELDS = "replies{id,text,timestamp,username,hidden}"
+
+    def media_comments(self, media_id: str, limit: int = 50) -> list[dict]:
+        """게시물의 최상위 댓글(답글 포함). 댓글이 적어 다음 쪽(paging)은 보지 않는다."""
+        out = self._request("GET", f"{media_id}/comments",
+                            {"fields": f"id,text,timestamp,username,hidden,{self._REPLY_FIELDS}",
+                             "limit": str(limit)})
+        return list(out.get("data") or [])
+
+    def comment(self, comment_id: str, *, replies: bool = False) -> dict:
+        """댓글 하나 — parent_id 가 있으면 답글이다. media 는 {id, permalink}."""
+        fields = "id,text,timestamp,username,hidden,parent_id,media{id,permalink}"
+        return self._request("GET", comment_id, {"fields": fields + (f",{self._REPLY_FIELDS}" if replies else "")})
+
+    def reply_comment(self, comment_id: str, message: str) -> str:
+        """최상위 댓글에 답글 → 새 답글 id."""
+        out = self._request("POST", f"{comment_id}/replies", {"message": message})
+        if not out.get("id"):
+            raise GraphError(f"답글 응답에 id 없음: {out}")
+        return str(out["id"])
+
+    def hide_comment(self, comment_id: str, hide: bool = True) -> None:
+        """댓글 숨기기(되돌릴 수 있다 — hide=False). 숨긴 댓글은 쓴 사람과 그 팔로워에게만 보인다."""
+        out = self._request("POST", comment_id, {"hide": "true" if hide else "false"})
+        if out.get("success") is False:
+            raise GraphError(f"숨기기 실패: {out}")
 
     # ── 토큰 ──
     def refresh_token(self) -> tuple[str, int]:
