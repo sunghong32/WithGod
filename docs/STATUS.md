@@ -4,7 +4,7 @@
 > **작업을 완료하면 「지금 상태」와 「최근 변경 이력」을 갱신할 것.** 낡으면 신뢰가 무너진다.
 > ⚠️ 이 파일은 세션 시작 시 통째로 주입된다. **20KB 아래로 유지할 것** —
 > 완료 이력은 `CHANGELOG.md` 나 git history 로 넘긴다.
-> 최종 갱신: 2026-12-01 · 브랜치: `app-develop`
+> 최종 갱신: 2026-12-02 · 브랜치: `app-develop`
 
 ## 한 줄
 
@@ -67,7 +67,6 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
 ## 진행/예정
 
 - [x] **#92 iOS 모달 겹침 → 홈 먹통 — 배포 완료(11/18, PR #93).** **앱이 스스로 띄우는 새 모달은 `useModalTurn` 차례표를 거칠 것**(iOS 는 모달 하나만 present). 자세한 건 PR
-- [x] **앱 받기 링크(/get) 클릭 집계 — 배포 완료(11/16, PR #83).** 어드민 「앱 받기 링크 클릭」 카드. 외부에 거는 링크는 `/get?src=<출처>`(예: 인스타 DM `ig-dm`)
 - [ ] **인스타 Daily Verse 자동 게시(#62) — 11/12 07:00 ET(21:00 KST)부터 live, 하루 하나.** 앱 오늘의 말씀과 같은 말씀을 캐러셀로:
       표지(위에서부터 「Daily Bible Verse」·감정 스티커·말씀 한 줄·장절, 오늘의 한 단어는 아래에 옅게, 11/23~) · 말씀 전문(표지가 절 전체면 뺌) · 앱 영어 풀이(AI 표기), 수·일요일엔 앱 안내 장. 모든 장은 분위기
       (주제 태그 → 위로·소망·평안·지혜·기쁨)대로 색·배경 요소를 맞춘다. 그림·사진은 안 쓴다(성경 시대 그림은 월요일 릴스 몫). 운영 서버
@@ -76,6 +75,7 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
       `instagram.post_check`(전용 클론 `~/.local/share/withgod-ig-post-check/repo`)로 계정 최근 게시물(Graph API)을 보고 한 줄 푸시. 지난 날 다시 올리기는 `--date YYYY-MM-DD --force`,
       손으로 확인만 할 땐 `--no-telegram --print`. 카피는 **이 맥에서 2주치씩** 앞서 쓴다 — 지금 12/11 까지 준비(11/19), Claude 알림에 「다음 묶음 만들 때」(7일 아래)가 붙으면 다음 묶음.
       카피 `backend/instagram/copy_en.json`(`word`·표지 한 줄 `line` 포함 — 본문 그대로, 자르면 …)은 세션에서 직접 쓴다(API 금지), 렌더 `scripts/build_ig_daily_posts.py`, 업로드는 `--upload`(boto3) 또는 aws cli. 캡션은 해시태그 5개(`#bibleverse` 포함, 주제 짝 태그는 `caption.TOPIC_PAIRS`) + 카드 라벨로 만든 검색어 줄(11/19). 요령은 메모리 `instagram-account`
+- [ ] **인스타 댓글 답글(12/2, 사용자 결정 「섞어서」)** — 같은 21:30 예약 작업이 `instagram.comments scan` 으로 새 댓글을 보고 `backend/instagram/COMMENTS.md` 대로 공감·칭찬은 자동 답글, 기도 부탁·힘든 사연·비판·질문은 초안 → 「올려」 승인, 스팸은 숨김. 기록 `~/.local/share/withgod-ig-comments/state.json`. 답글 지적은 COMMENTS.md 에 먼저 적는다
 - [ ] **인스타 릴스 월·수·금 19:00 ET(한국 다음 날 09:00, 서머타임엔 08:00) — 큐 + 이 맥 launchd(11/17~).** 월 성경 인물 이야기 · 수 앱 시연(시리즈 「Mia」, `mia.py`) ·
       금 번갈아(그 시절 생활 → 성화 읽기 → 찬송가 이야기 → 오래된 기도문), 대림절(11/29~12/24) 특집 · 오늘의 말씀 재탕 없음(사용자 결정 11/13).
       도구 `backend/instagram/reels/`(render.py 영상 · music.swift 음악 · finish.py 합치기·표지 · reel_queue.py 예약), 편마다 원본은 `episodes/<slug>/`,
@@ -146,6 +146,7 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
 
 ## 최근 변경 이력
 
+- 2026-12-02 인스타 댓글 답글(사용자 결정) — 21:30 예약 작업이 자동 답글·승인 초안·스팸 숨김(`comments.py`·`COMMENTS.md`), 기도 약속·홍보·링크는 자동 답글에서 막음
 - 2026-12-01 인스타 Daily Verse 알림(사용자 지시) — 텔레그램은 게시 실패만, 게시 완료는 맥 예약 작업 `withgod-ig-post-check`(21:30 KST)이 Graph API 로 확인해 Claude 알림
 - 2026-12-01 릴스 알림 텔레그램 → Claude(사용자 지시) — 완성·승인 요청·문제를 예약 실행이 푸시, 게시 완료 알림 없앰(AUTO.md)
 - 2026-12-01 릴스 사가랴 음악 v2 — 사용자 "성스러운데 좀 어둡다" → 옥타브 내림 제거·피카르디 3도(REVIEW F-음악) · 천사 장면을 천사가 보이는 세로 그림으로(REVIEW F-인물) · 마무리 틀 돌려 쓰기 REVIEW M6(금 12/4 편부터)
