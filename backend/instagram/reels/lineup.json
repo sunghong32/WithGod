@@ -43,7 +43,7 @@
  "2026-12-04": {
   "format": "life",
   "topic": "나사렛에서 베들레헴까지 — 걸어서 며칠?",
-  "note": "대림절 특집. 12/2 자동 제작: episodes/bethlehem-road 에 대본·그림 고르기(picks/cams)·지도(draw_map.py)·음악(compose.py, Lobt Gott BWV 375)까지 해 둠 — 새 검토 4회 모두 FAIL(마지막 지적까지 반영됨)이라 큐에 넣지 않음. 다음 실행: 그림은 work/bethlehem-road/art 에 있으니 새 검토 1회 → make_spec → finish → add"
+  "note": "대림절 특집. 12/2 자동 제작(검토 4회 FAIL) → 12/3 자동 제작이 새 검토 5회째 통과, 다듬기(T3 자막 속도) 반영해 렌더·큐에 넣음(승인 대기)."
  },
  "2026-12-07": {
   "format": "character",
