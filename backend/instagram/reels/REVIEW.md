@@ -151,6 +151,8 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/7 월 | 요나 | V | (금색) “If I take the wings of the dawn … your right hand will hold me.” Psalm 139:9–10 — 앞줄 “If you’re running today, this is still true:” | 요나가 정면을 보며 걸어옴, 한낮 바닷가 흙길 |
+| 12/4 금 | 나사렛에서 베들레헴까지(그 시절 생활) | R | They didn’t choose those 80 miles. God walked every one with them — and He walks the road you didn’t choose, too. | 인물 없는 양피지 지도, 다 그려진 길 끝 베들레헴에 별빛 |
 | 12/2 수 | Mia 3화 Behind | Q | Feeling behind tonight? Tell Him. Your times are in His hand, not on their timeline. | Mia 가 새잎 난 화분에 물을 주며 내려다보고 웃음, 아침 창가 |
 | 11/30 월 | 사가랴와 엘리사벳 | Q | Still waiting on a prayer? Waiting doesn't mean you've been forgotten. | 아기를 안은 노부부가 왼쪽을 봄, 새벽 하늘 |
 | 11/27 금 | 찬송가 링카르트 | Q | Hard year? You don't have to pretend it wasn't. God is still yours today. | 인물 없는 독일 마을·교회 첨탑, 노을 |
