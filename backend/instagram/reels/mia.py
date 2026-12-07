@@ -30,6 +30,7 @@ CSS = """
 .m.big{font-weight:600;font-size:64px;line-height:1.16;text-wrap:balance}
 .m.hook{font-weight:700;font-size:74px;line-height:1.1;letter-spacing:-.015em;text-wrap:balance}  /* 첫 문장 — 0초부터 크게 */
 .m .dim{color:rgba(255,255,255,.72)}
+/* .stamp 는 표지의 시리즈 이름(「MIA · $38」)에만 — 장면 위 시각 표시(「9:14 P.M.」)는 쓰지 않는다(사용자 12/7) */
 .stamp{position:absolute;left:90px;top:250px;font:600 34px "I";letter-spacing:.14em;color:rgba(255,255,255,.86);
   text-shadow:0 1px 10px rgba(0,0,0,.5)}
 """

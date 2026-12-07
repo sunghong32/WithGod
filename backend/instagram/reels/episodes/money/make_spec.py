@@ -62,15 +62,14 @@ def m(text, cls='m'):
 
 
 P = CAM.get('pos', {})
+# 장면 시각 표시(.stamp 「9:14 P.M.」 등)는 넣지 않는다 — 12/7 사용자 「왼쪽 상단에 시간은 왜 표시되는거야?」 → 빼고 다시
 HOOK = 'My card got declined.<br>$38 of groceries.<br>Five people behind me.'
 texts = [
-    {'t0': 0.0, 't1': 4.75, 'fi': 0, 'raw': True, 'html': "<div class='stamp'>9:14 P.M.</div>"},
     {'t0': 0.0, 't1': 4.75, 'fi': 0, 'pos': P.get('a', 'low'), 'html': m(HOOK, 'm hook')},
     {'t0': 4.7, 't1': 9.0, 'fi': 0.3, 'pos': P.get('b', 'top'), 'html': m('Christmas is in two weeks.<br>Rent is due on the 1st.<br>Then the car.')},
     {'t0': 8.95, 't1': 13.4, 'fi': 0.3, 'pos': P.get('b', 'top'), 'html': m('I did the math again.<br>And again.<br>Same answer.')},
     {'t0': 13.8, 't1': A0 - 0.1, 'pos': P.get('c', 'top'), 'fo': 0.4,
      'html': m('I couldn’t say it to anyone.<br>So I typed it<br>into the WithGod app.')},
-    {'t0': A1 + 0.1, 't1': E0 - 0.1, 'fi': 0.8, 'raw': True, 'html': "<div class='stamp' style='text-shadow:0 1px 16px rgba(0,0,0,.9),0 0 4px rgba(0,0,0,.6)'>7:40 A.M.</div>"},
     {'t0': A1 + 0.3, 't1': 40.8, 'pos': P.get('d', 'top'), 'html': m('Nothing in my bank account<br>changed overnight.')},
     {'t0': 40.9, 't1': E0 - 0.1, 'pos': P.get('d', 'top'),
      'html': m('But I stopped doing<br>tomorrow’s math.<br><span class="dim">I wrote down just today.</span>')},
@@ -78,7 +77,6 @@ texts = [
     {'t0': 49.3, 't1': F0 - 0.2, 'pos': P.get('e', 'top'),
      'html': "<div class='v'>“Therefore don’t be anxious for tomorrow, for tomorrow will be anxious for itself.”</div>"
              "<div class='r'>Matthew 6:34</div>"},
-    {'t0': F0 + 0.2, 't1': DUR + 0.4, 'fi': 0.8, 'raw': True, 'html': "<div class='stamp'>10:05 A.M.</div>"},
     {'t0': F0 + 0.4, 't1': DUR + 0.4, 'pos': P.get('f', 'low'),
      'html': m('Give God tomorrow’s math.<br>Write down just today.', 'm big')},
     {'t0': F0 + 1.0, 't1': DUR + 0.4, 'raw': True,
