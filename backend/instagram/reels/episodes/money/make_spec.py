@@ -5,7 +5,7 @@
 실제 앱 화면(입력 → 이사야 33:6 → 풀이 「does not promise that your numbers will suddenly balance … next faithful step」에 멈춤) →
 아침 햇빛: 통장은 그대로, 오늘 것만 적음 → 쪽지(집주인 전화·출근·파스타) · 금색 마 6:34 → 계단에 앉아 집주인과 통화하는 Mia, 끝 한 줄.
 
-app.mp4(1080×2410, build_app.py) 시각: 0–0.6 홈 · 0.7–9.5 타자(키보드) · 9.7 보내기 · 10.2 결과 화면 · 11.63~ 이사야 33:6 이 흘러나옴 ·
+app.mp4(1080×2410, build_app.py) 시각: 0–0.6 홈 · 0.7–9.5 타자(키보드) · 9.7 보내기 · 10.2 결과 화면(찾는 중) · 15.0~ 이사야 33:6 이 흘러나옴 ·
 47.73 멈출 장면(풀이 전체가 나오고 다음 카드 전 — 「This verse does not promise」 줄 y≈1630, 「next faithful step」 줄 y≈1960).
 """
 import json
@@ -36,8 +36,8 @@ def app(t, pos):
 
 DUR = 62.5
 A0 = 19.8   # 앱 시작
-S1 = 11.5   # 홈 → 타자 → 보내기 → 결과 화면 첫머리 (app 0–11.5)
-S2 = 2.5    # 이사야 33:6 이 흘러나오는 구간 (app 11.7–14.2)
+S1 = 10.4   # 홈 → 타자 → 보내기 (app 0–10.4, 보내기 뒤 홈이 잠깐 비치는 데서 자름)
+S2 = 3.6    # 이사야 33:6 이 흘러나오는 구간 (app 15.6–19.2 — 찾는 중은 건너뜀. render.py 로 읽으면 ffprobe 보다 약 1.1초 늦게 나와 렌더 결과를 보고 맞춤)
 S3 = 3.0    # 풀이에 멈춰 다가감
 A1 = A0 + S1 + S2 + S3  # 36.8 — 아침 햇빛(전환점, 59%)
 E0, F0 = 45.3, 54.0
@@ -46,8 +46,8 @@ shots = [
     {'img': ART['b_table'], 't0': 4.7, 't1': 13.5, 'fade': 0.5, 'cam': [at(4.7, 'b0'), at(13.9, 'b1')]},
     {'img': ART['c_phone'], 't0': 13.5, 't1': A0, 'fade': 0.8, 'cam': [at(13.5, 'c0'), at(A0 + 0.6, 'c1')]},
     {'video': APP, 'src_fps': FPS, 't0': A0, 't1': A0 + S1, 'fade': 0.6,
-     'cam': [app(A0, TOP), app(A0 + 0.6, TOP), app(A0 + 1.1, BOTTOM), app(A0 + 9.4, BOTTOM), app(A0 + 9.9, TOP)]},
-    {'video': APP, 'src_fps': FPS, 'start_frame': int(11.7 * FPS), 't0': A0 + S1, 't1': A0 + S1 + S2, 'fade': 0.3,
+     'cam': [app(A0, TOP), app(A0 + 0.6, TOP), app(A0 + 1.1, BOTTOM), app(A0 + 10.4, BOTTOM)]},
+    {'video': APP, 'src_fps': FPS, 'start_frame': int(15.6 * FPS), 't0': A0 + S1, 't1': A0 + S1 + S2, 'fade': 0.3,
      'cam': [app(0, TOP)]},
     {'video': APP, 'src_fps': FPS, 'speed': 0, 'start_frame': 1432, 't0': A0 + S1 + S2, 't1': A1, 'fade': 0.35,
      'cam': [app(A0 + S1 + S2, TOP), app(A1, LINE)]},
@@ -70,7 +70,7 @@ texts = [
     {'t0': 8.95, 't1': 13.4, 'fi': 0.3, 'pos': P.get('b', 'top'), 'html': m('I did the math again.<br>And again.<br>Same answer.')},
     {'t0': 13.8, 't1': A0 - 0.1, 'pos': P.get('c', 'top'), 'fo': 0.4,
      'html': m('I couldn’t say it to anyone.<br>So I typed it<br>into the WithGod app.')},
-    {'t0': A1 + 0.1, 't1': E0 - 0.1, 'fi': 0.8, 'raw': True, 'html': "<div class='stamp'>7:40 A.M.</div>"},
+    {'t0': A1 + 0.1, 't1': E0 - 0.1, 'fi': 0.8, 'raw': True, 'html': "<div class='stamp' style='text-shadow:0 1px 16px rgba(0,0,0,.9),0 0 4px rgba(0,0,0,.6)'>7:40 A.M.</div>"},
     {'t0': A1 + 0.3, 't1': 40.8, 'pos': P.get('d', 'top'), 'html': m('Nothing in my bank account<br>changed overnight.')},
     {'t0': 40.9, 't1': E0 - 0.1, 'pos': P.get('d', 'top'),
      'html': m('But I stopped doing<br>tomorrow’s math.<br><span class="dim">I wrote down just today.</span>')},

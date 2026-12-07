@@ -158,6 +158,9 @@ AI 영상 모델(로컬 Wan 2.2 는 3.4초에 48분 — 사용자가 중단), �
     그때는 Android 에뮬레이터 `WithGod_Phone_26`(`-no-window`)으로 녹화한다 — `adb shell input tap`·`input text`(한 글자씩), 상태 막대는
     데모 모드(`am broadcast -a com.android.systemui.demo -e command clock -e hhmm 2348`), `screenrecord --size 1080x2410`, 끝나면 데모 모드 `exit`.
     본보기 `episodes/behind/build_app.py`(키보드가 비는 프레임 잘라 내기·타자 1.5배).
+    사용자가 그 세션에 답하고 있어도 예약 세션이면 시뮬레이터 도구는 "attended session" 이 아니라며 막힌다(12/7 Mia 4화). `idb_companion` 은
+    깔려 있지만 클라이언트(fb-idb)가 없어 탭을 못 보낸다. 미국 시청자는 아이폰이 많아 iOS 화면이 더 낯익다 — 사람이 앉아 만드는 세션에서는 iOS 로 녹화한다.
+    render.py 로 녹화를 읽으면 ffprobe 로 본 시각보다 1초쯤 늦게 나올 수 있다 — 스냅이 아니라 완성 영상에서 프레임을 뽑아 맞춘다.
   - **앱 응답은 부를 때마다 다르고 가끔 엉뚱하다**(11/25 Mia 2화: 같은 입력에 에스겔 21:17·욥기 31:34, 욥기 풀이는 뜻을 뒤집음). 녹화를 본 뒤
     쓸 수 없으면 다시 녹화하고, 틀린 풀이가 화면에 남지 않게 자르는 프레임을 고른다(story.md 에 어느 프레임인지 적는다).
   - 녹화는 가변 프레임이라 `ffmpeg -vf fps=30` 로 바꿔 `video` 장면에 쓴다(render.py 가 장면마다 차례로 읽는다). 찾는 중(약 7초)은
