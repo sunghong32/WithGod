@@ -1,12 +1,13 @@
-"""Daily Verse 게시물 재료 — 영어 본문(앱과 같은 변환)·카피 파일·매니페스트 (이슈 #62).
+"""Daily Verse 게시물 재료 — 영어 본문(앱과 같은 변환)·지면 앞뒤 절·카피 파일·매니페스트 (이슈 #62).
 
 - 영어 본문은 앱 `/daily-verse?lang=en` 과 같은 `languages.localize_ko_ref` 로 만든다(합본·하반절·절 경계
   차이·따옴표·첫 글자 정리가 거기 있다). 스토어는 git 의 CSV 로 만든다(서버의 parquet 와 같은 행).
-- 카피는 `copy_en.json` — 말씀별 카드 라벨·강조 구절·훅·요청 줄·주제 해시태그·팔레트·오늘의 한 단어
-  (`word`, 표지 배경)·표지 말씀 한 줄(`line`, 본문 그대로 — caption.find_line_problems). 분위기는 주제 태그로
-  정하고 `mood` 로 바꿀 수 있다. 앱 풀이 카드는 풀이 검토본을 그대로 싣는다. 세션에서 손으로 쓴다(API 로 만들지 않는다). 아직 없는 말씀은 게시하지 않고
-  실행기가 준비된 다른 말씀을 고른다(dry-run 알림에 남은 준비 일수가 나온다).
-- 매니페스트 `daily_posts_en.json` 은 말씀별 완성 재료(본문·캡션 조각·대체 텍스트·S3 키)다. 운영 서버는
+  이 본문(card_text)은 캡션에 싣는다. 카드(성경 지면)는 같은 참조의 WEB 원문을 절마다 싣고 앞뒤 절을 흐리게
+  깐다(`page_context`, 12/7).
+- 카피는 `copy_en.json` — 말씀별 주제 해시태그(`topic`) 하나뿐이다(12/7 성경 지면으로 바꾸며 라벨·훅·요청 줄·
+  팔레트·한 단어·표지 한 줄을 뺐다). 세션에서 손으로 고른다(API 로 만들지 않는다). 아직 없는 말씀은 게시하지
+  않고 실행기가 준비된 다른 말씀을 고른다(Claude 알림에 남은 준비 일수가 나온다).
+- 매니페스트 `daily_posts_en.json` 은 말씀별 완성 재료(본문·풀이·대체 텍스트·S3 키)다. 운영 서버는
   이 파일과 S3 이미지만 보고 게시한다 — 렌더도 임베딩도 하지 않는다.
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from instagram.caption import build_alt_text, display_ref
@@ -27,7 +29,7 @@ DAILY_VERSES = BACKEND / "notifications" / "daily_verses.json"
 KO_CSV = BACKEND / "data" / "verses.csv"
 EN_CSV = BACKEND / "data" / "langs" / "en" / "verses.csv"
 EN_INTL_TSV = BACKEND / "docs" / "verse_picks" / "interpretations_intl" / "en.tsv"
-COPY_FIELDS = ("label", "emph", "hook", "cta", "topic", "pal", "word", "line")
+COPY_FIELDS = ("topic",)
 
 _RE_REF = re.compile(r"^(.+?)\s+(\d+):(\d+)(?:-(\d+))?b?$")
 
@@ -111,7 +113,7 @@ def localize_all(items: list[dict]) -> dict[str, dict]:
 # ── 카피 파일 ─────────────────────────────────────────────────────
 
 def load_copy(path: Path = COPY_JSON) -> dict[str, dict]:
-    """copy_en.json — {verse_id: {label, emph, hook, cta, topic, pal, word, line, mood?}}."""
+    """copy_en.json — {verse_id: {"topic": "#hope"}} (caption.TOPIC_PAIRS 안에서 고른다)."""
     if not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -122,20 +124,11 @@ def load_copy(path: Path = COPY_JSON) -> dict[str, dict]:
     return data
 
 
-def tidy_copy(text: str) -> str:
-    """곧은 따옴표를 둥근 것으로(런칭 카드 표기), 공백 정리."""
-    text = " ".join((text or "").split())
-    text = re.sub(r"(?<=\w)'(?=\w)", "’", text)
-    text = re.sub(r"(^|[\s(])'", r"\1‘", text).replace("'", "’")
-    text = re.sub(r'(^|[\s(])"', r"\1“", text).replace('"', "”")
-    return text
-
-
 # ── 매니페스트 ────────────────────────────────────────────────────
 
 def image_key(name: str, digest: str) -> str:
     """S3 키. 내용 지문을 붙여 다시 렌더하면 새 키가 된다(받는 쪽 캐시에 옛 카드가 남지 않게).
-    name 은 「{verse_id}-{장 번호}」 또는 「app」."""
+    name 은 「{verse_id}-{장 번호}」."""
     return f"cards/{name}-{digest[:10]}.jpg"
 
 
@@ -156,13 +149,39 @@ def manifest_entry(item: dict, en: dict, copy: dict, note: str) -> dict:
         "ref": en["ref"],
         "display_ref": ref,
         "text": text,
-        "kicker": copy["label"],
-        "hook": copy["hook"],
-        "cta": copy["cta"],
         "topic": copy["topic"],
         "note": note,
-        "alt_text": build_alt_text(kicker=copy["label"], verse_text=text, ref=ref),
+        "alt_text": build_alt_text(verse_text=text, ref=ref),
     }
+
+
+@lru_cache(maxsize=1)
+def _en_verses() -> dict[tuple[str, int, int], str]:
+    with open(EN_CSV, encoding="utf-8", newline="") as f:
+        return {(r["book"], int(r["chapter"]), int(r["verse"])): r["text"] for r in csv.DictReader(f)}
+
+
+def page_context(ref: str, around: int = 2) -> dict:
+    """성경 지면 한 장의 재료 — 앱 영어 참조(「Psalms 37:23-24」「John 8:11b」) →
+    {"head": "PSALM 37", "prev": [[21, 본문], [22, 본문]], "main": [[23, …], [24, …]], "next": [[25, …], [26, …]]}.
+
+    WEB 원문 그대로다(하반절도 지면에는 절 전체). 장 처음·끝이면 앞·뒤 절이 모자란 대로 둔다.
+    """
+    m = _RE_REF.match(ref.strip())
+    if not m:
+        raise ValueError(f"참조를 읽을 수 없다: {ref!r}")
+    book, ch, v1 = m.group(1), int(m.group(2)), int(m.group(3))
+    v2 = int(m.group(4) or v1)
+    verses = _en_verses()
+
+    def pick(nums) -> list[list]:
+        return [[v, verses[(book, ch, v)]] for v in nums if (book, ch, v) in verses]
+
+    main = pick(range(v1, v2 + 1))
+    if len(main) != v2 - v1 + 1:
+        raise ValueError(f"영어 본문에 없는 절: {ref!r}")
+    return {"head": display_ref(f"{book} {ch}").upper(), "prev": pick(range(v1 - around, v1)),
+            "main": main, "next": pick(range(v2 + 1, v2 + 1 + around))}
 
 
 def load_manifest(path: Path = MANIFEST) -> dict:
