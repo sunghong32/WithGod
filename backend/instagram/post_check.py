@@ -98,14 +98,17 @@ def find_post(media: list[dict], day: date) -> dict | None:
 
 
 def identify(caption: str, posts: dict[str, dict], prefer: str = "") -> str:
-    """캡션으로 매니페스트의 어느 말씀인지 — 장절과 첫 문장(hook)이 둘 다 들어 있어야 한다."""
+    """캡션으로 매니페스트의 어느 말씀인지 — 장절과 본문 앞부분(40자)이 둘 다 들어 있어야 한다.
+    캡션은 12/7 전후로 모양이 다르지만(훅으로 시작 → 말씀으로 시작) 둘 다 본문과 장절을 싣는다."""
     found = [vid for vid, e in posts.items()
-             if e.get("display_ref") and e.get("hook") and e["display_ref"] in caption and e["hook"] in caption]
+             if e.get("display_ref") and e.get("text") and e["display_ref"] in caption
+             and e["text"][:40] in caption]
     return prefer if prefer in found else (found[0] if found else "")
 
 
 def _label(e: dict) -> str:
-    return f"{e.get('ko_reference') or e.get('display_ref', '')} 「{e.get('kicker', '')}」".strip()
+    ref = e.get("display_ref", "")
+    return f"{e.get('ko_reference') or ref}" + (f" ({ref})" if e.get("ko_reference") and ref else "")
 
 
 def check(client: InstagramClient, manifest: dict, day: date, now: datetime) -> Result:

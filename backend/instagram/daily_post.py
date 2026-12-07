@@ -48,8 +48,8 @@ log = logging.getLogger("with-god.ig")
 
 POST_TZ = ZoneInfo("America/New_York")
 POST_TIME = time(7, 0)
-# 앱 안내 줄을 붙이는 요일(월=0). 매일 붙이면 광고 계정처럼 보인다 — 수·일만.
-APP_LINE_WEEKDAYS = frozenset({2, 6})
+# 앱 안내 줄을 붙이는 요일(월=0). 매일 붙이면 광고 계정처럼 보인다 — 일요일만(12/7, 그 전엔 수·일).
+APP_LINE_WEEKDAYS = frozenset({6})
 PRESIGN_SECONDS = 3600
 # 게시가 끝난 뒤 이 코드로 나간다 — 실패를 텔레그램으로 이미 알렸으니 systemd OnFailure 알림을 또 보내지 않게
 # 유닛의 SuccessExitStatus 에 넣는다. 알림까지 실패하면 1 로 나가 OnFailure 가 알린다.
@@ -226,7 +226,7 @@ class Skip(Exception):
 
 
 def post_images(entry: dict) -> list[str]:
-    """매니페스트 항목의 S3 키 목록 — 캐러셀은 "images"(2~10장), 한 장은 "image"."""
+    """매니페스트 항목의 S3 키 목록 — "images"(지금은 성경 지면 한 장, 2~10장이면 캐러셀), 옛 모양 "image"."""
     keys = list(entry.get("images") or ([entry["image"]] if entry.get("image") else []))
     if not 1 <= len(keys) <= 10:
         raise RuntimeError(f"이미지 수가 맞지 않다: {len(keys)}")
@@ -254,24 +254,19 @@ def runway(posts: dict[str, dict], day: date, limit: int = 60) -> int:
 def plan(cfg: Config, day: date, state: State) -> dict:
     """그날 올릴 것 — {day, verse_id, reason, entry, caption, images, alt_texts, runway}.
 
-    수·일요일에는 캡션에 앱 안내 줄을 붙이고, 매니페스트에 앱 안내 장이 있으면 캐러셀 끝에 붙인다.
+    캡션은 말씀 → 앱 풀이 → (일요일만 앱 안내 줄) → 해시태그(caption.build_caption).
     """
     manifest = load_manifest(cfg.manifest)
     posts = available_posts(manifest)
     verse_id, reason = pick_verse_id(day, state.last_posted_by_verse(), set(posts))
     e = posts[verse_id]
-    single = len(post_images(e)) == 1  # 한 장짜리면 풀이를 캡션에, 캐러셀이면 풀이 카드에
-    caption = build_caption(hook=e["hook"], verse_text=e["text"], ref=e["display_ref"], cta=e["cta"],
-                            topic=e["topic"], app_line=app_line_for(day), note=e["note"] if single else "",
-                            kicker=e.get("kicker", ""))
+    caption = build_caption(verse_text=e["text"], ref=e["display_ref"], note=e["note"], topic=e["topic"],
+                            app_line=app_line_for(day))
     problems = find_caption_problems(caption)
     if problems:
         raise RuntimeError(f"캡션 검사 실패({verse_id}): {'; '.join(problems)}")
     images = post_images(e)
     alts = list(e.get("alt_texts") or [e.get("alt_text", "")] * len(images))
-    app = manifest.get("app_slide")
-    if app_line_for(day) and app and len(images) < 10:
-        images, alts = images + [app["image"]], alts + [app.get("alt_text", "")]
     return {"day": day, "verse_id": verse_id, "reason": reason, "entry": e, "caption": caption,
             "images": images, "alt_texts": alts, "runway": runway(posts, day)}
 
@@ -311,7 +306,7 @@ def run(cfg: Config, deps: Deps, *, day: date | None = None, force: bool = False
     token_note, client = _token(cfg, deps, now)
     when = f"{day:%m/%d}({'월화수목금토일'[day.weekday()]}) 07:00 ET"
     why = "" if p["reason"] == "app" else f" · 앱 말씀 {p['reason'].split(':', 1)[1]} 대신({p['reason'].split(':')[0]})"
-    head = f"{e['display_ref']} · {e['kicker']}{why}"
+    head = f"{e['display_ref']} · {e['topic']}{why}"
     ready = f"준비된 날 {p['runway']}일" + (" — 카피·그림을 더 만들 때" if p["runway"] < 7 else "")
 
     if cfg.mode == "dry-run":

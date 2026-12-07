@@ -13,8 +13,7 @@ from unittest.mock import patch
 
 from instagram import daily_post, post_check
 from instagram.caption import (
-    APP_LINE, CAPTION_MAX, build_caption, display_ref, find_caption_problems, find_copy_problems, search_line,
-    find_line_problems, find_post_problems, find_slide_problems,
+    APP_LINE, CAPTION_MAX, TOPIC_PAIRS, build_caption, display_ref, find_caption_problems, find_post_problems,
 )
 from instagram.graph import INSTAGRAM_HOST, GraphError, InstagramClient, TokenStore
 from instagram.posts import COPY_JSON, MANIFEST, card_text, load_copy, load_daily_verses
@@ -22,48 +21,33 @@ from instagram.selection import REPEAT_WINDOW_DAYS, app_verse_for, pick_verse_id
 from notifications.verse_provider import _HOLIDAY_ONLY, text_fingerprint
 
 
-class CopyRulesTest(unittest.TestCase):
-    def problems(self, text, limit=125):
-        return find_copy_problems(text, limit=limit, field="hook")
-
-    def test_good_copy_passes(self):
-        for text in ("For the days fear gets the first word.",
-                     "Not a perfect day. Still a day worth being glad in.",
-                     "Most of the words we regret came after we should have stopped talking."):
-            self.assertEqual(self.problems(text), [], text)
-
-    def test_divine_voice_is_rejected(self):
-        for text in ("God is telling you to rest today.", "This is your sign to let go.",
-                     "Jesus wants you to know you are loved.", "A message from heaven for you."):
-            self.assertTrue(any("신의 목소리" in p for p in self.problems(text)), text)
-
-    def test_persona_is_rejected(self):
-        for text in ("I have been there too.", "As a pastor, this verse matters.", "My favorite verse."):
-            self.assertTrue(any("사람이 쓴 척" in p for p in self.problems(text)), text)
-
-    def test_ads_self_harm_dashes_length(self):
-        self.assertTrue(self.problems("Daily verses, no ads."))
-        self.assertTrue(self.problems("For when you want to die."))
-        self.assertTrue(self.problems("Rest — then rise."))
-        self.assertTrue(self.problems("Rest - then rise."))
-        self.assertTrue(self.problems("x" * 126))
-        self.assertTrue(self.problems("A journey of hope."))
+class CaptionTest(unittest.TestCase):
+    """캡션 — 말씀이 먼저, 앱 풀이는 그 아래, AI 표기·훅·요청 줄 없음(12/7 성경 지면으로 바꾸며)."""
 
     def test_caption_shape(self):
-        caption = build_caption(hook="For the days fear gets the first word.", verse_text="Don’t be afraid.",
-                                ref="Isaiah 41:10", note="A note.", cta="Save this.", topic="#courage",
-                                app_line=APP_LINE)
+        caption = build_caption(verse_text="Don’t be afraid.", ref="Isaiah 41:10", note="A note.", topic="#courage")
+        self.assertEqual(caption, "“Don’t be afraid.”\nIsaiah 41:10 (WEB)\n\nWhat it can mean today:\nA note.\n\n"
+                                  "#bibleverse #dailybibleverse #courage #bebrave #christianencouragement")
         self.assertEqual(find_caption_problems(caption), [])
-        self.assertTrue(caption.startswith("For the days fear gets the first word.\n\n“Don’t be afraid.” Isaiah 41:10 (WEB)"))
-        self.assertIn("(written with AI)", caption)
-        self.assertTrue(caption.endswith("#bibleverse #dailybibleverse #courage #bebrave #christianencouragement"))
+        for gone in ("written with AI", "Swipe", "Save this", "WithGod"):
+            self.assertNotIn(gone, caption)
         self.assertTrue(find_caption_problems(caption + "x" * CAPTION_MAX))
         with self.assertRaises(ValueError):
-            build_caption(hook="h", verse_text="t", ref="r", note="n", cta="c", topic="#nope")
+            build_caption(verse_text="t", ref="r", note="n", topic="#nope")
+
+    def test_app_line_goes_before_hashtags(self):
+        caption = build_caption(verse_text="Rest.", ref="Psalm 4:8", note="N.", topic="#rest", app_line=APP_LINE)
+        self.assertTrue(caption.endswith(f"N.\n\n{APP_LINE}\n\n#bibleverse #dailybibleverse #rest #burnout "
+                                         "#christianencouragement"))
+        self.assertEqual(find_caption_problems(caption), [])
+
+    def test_long_verse_first_line_is_fine(self):
+        # 말씀으로 시작하니 첫 줄이 125자를 넘어도 된다(피드가 접을 뿐)
+        caption = build_caption(verse_text="w " * 90, ref="Isaiah 58:6", note="N.", topic="#hope")
+        self.assertEqual(find_caption_problems(caption), [])
 
     def test_hashtags_five_with_bibleverse(self):
-        caption = build_caption(hook="Hook.", verse_text="Rest.", ref="Psalm 4:8", cta="Save this.", topic="#rest",
-                                kicker="When you’re running on empty")
+        caption = build_caption(verse_text="Rest.", ref="Psalm 4:8", note="N.", topic="#rest")
         tags = caption.rsplit("\n", 1)[1].split()
         self.assertEqual(len(tags), 5)
         self.assertEqual(tags[0], "#bibleverse")
@@ -74,55 +58,16 @@ class CopyRulesTest(unittest.TestCase):
         no_bv = caption.replace("#bibleverse", "#scripture")
         self.assertIn("#bibleverse 없음", find_caption_problems(no_bv))
 
-    def test_search_line_from_card_label(self):
-        self.assertEqual(search_line("When everything feels shaky", "#strength"),
-                         "A Bible verse about strength, for when everything feels shaky.")
-        self.assertEqual(search_line("For a busy week", "#kindness"), "A Bible verse about kindness, for a busy week.")
-        self.assertEqual(search_line("Before you hit send", "#wisdom"),
-                         "A Bible verse about wisdom, to read before you hit send.")
-        self.assertEqual(search_line("With someone difficult", "#peace"),
-                         "A Bible verse about peace, for dealing with someone difficult.")
-        self.assertEqual(search_line("Some other label", "#hope"), "A Bible verse about hope.")
-        self.assertEqual(search_line("", "#hope"), "A Bible verse about hope.")
-        caption = build_caption(hook="Hook.", verse_text="Rest.", ref="Psalm 4:8", cta="Save this.", topic="#rest",
-                                kicker="For a long week")
-        self.assertIn("\n\nA Bible verse about rest, for a long week.\n\n", caption)
+    def test_ads_and_self_harm_are_caught(self):
+        for note in ("Daily verses, no ads.", "For when you want to die.", "Rest — then rise."):
+            caption = build_caption(verse_text="Rest.", ref="Psalm 4:8", note=note, topic="#rest")
+            self.assertTrue(find_caption_problems(caption), note)
 
-    def test_slide_copy_rules(self):
-        good = {"word": "Near.", "topic": "#comfort", "line": "The LORD is near to those who have a broken heart."}
-        self.assertEqual(find_slide_problems(good, "The LORD is near to those who have a broken heart."), [])
-        self.assertEqual(find_slide_problems({"word": "Be still.", "topic": "#peace", "line": "Be still…"},
-                                             "Be still, and know."), [])
-        for word in ("near", "Near", "Three whole words.", "Extraordinarily.", ""):
-            self.assertTrue(find_slide_problems({"word": word, "topic": "#comfort"}), word)
-        self.assertIn("본문에 없음", " ".join(find_slide_problems({"word": "Glory.", "topic": "#hope"}, "Be still.")))
-        self.assertIn("mood", " ".join(find_slide_problems({"word": "Near.", "topic": "#comfort", "mood": "sad"})))
-
-    def test_cover_line_rules(self):
-        """표지 말씀 한 줄 — 본문 그대로, 문장 중간에서 자르면 그쪽에 말줄임표(11/23)."""
-        text = "Also delight yourself in the LORD, and he will give you the desires of your heart."
-        self.assertEqual(find_line_problems(text, text), [])
-        self.assertEqual(find_line_problems("…delight yourself in the LORD…", text), [])
-        self.assertEqual(find_line_problems("Also delight yourself in the LORD…", text), [])
-        for bad in ("", "delight yourself in the LORD…", "…delight yourself in the LORD",
-                    "Also delight… the LORD.", "Delight yourself in the LORD.", "x" * 141 + "."):
-            self.assertTrue(find_line_problems(bad, text), bad)
-        self.assertEqual(find_line_problems("He said, “I will not leave you.”"), [])  # 닫는 따옴표 앞 마침표
-
-    def test_every_topic_has_a_mood(self):
-        from instagram.caption import MOODS, TOPIC_HASHTAGS, TOPIC_MOOD, mood_for
-
-        self.assertEqual(sorted(TOPIC_MOOD), sorted(TOPIC_HASHTAGS))
-        self.assertTrue(set(TOPIC_MOOD.values()) <= set(MOODS))
-        self.assertEqual(mood_for({"topic": "#trust"}), "peace")
-        self.assertEqual(mood_for({"topic": "#trust", "mood": "comfort"}), "comfort")
-
-    def test_carousel_caption_points_to_the_note_card(self):
-        caption = build_caption(hook="Hook.", verse_text="Rest.", ref="Psalm 4:8", cta="Save this.", topic="#rest")
-        self.assertIn("(written with AI)", caption)
-        self.assertIn("Swipe", caption)
-        self.assertNotIn("From the WithGod app’s note on this verse", caption)
-        self.assertEqual(find_caption_problems(caption), [])
+    def test_post_needs_a_note(self):
+        e = {"text": "Rest.", "display_ref": "Psalm 4:8", "note": "", "topic": "#rest", "alt_text": "a"}
+        self.assertIn("풀이 없음", find_post_problems(e))
+        e["note"] = "N."
+        self.assertEqual(find_post_problems(e), [])
 
     def test_display_ref_and_card_text(self):
         self.assertEqual(display_ref("Psalms 34:18"), "Psalm 34:18")
@@ -325,9 +270,8 @@ def fake_manifest(path: Path) -> None:
         posts[item["verse_id"]] = {
             "ko_reference": item["reference"], "ko_fp": text_fingerprint(item["text"]),
             "ref": "Psalms 1:1", "display_ref": "Psalm 1:1", "text": "Blessed is the man.",
-            "kicker": "For an ordinary day", "hook": "For a plain morning.", "cta": "Save this.",
-            "topic": "#hope", "note": "A short note.", "alt_text": "Bible verse card.",
-            "image": f"cards/{item['verse_id']}-0123456789.jpg",
+            "topic": "#hope", "note": "A short note.", "alt_text": "A Bible page.",
+            "images": [f"cards/{item['verse_id']}-1-0123456789.jpg"],
         }
     path.write_text(json.dumps({"version": 1, "posts": posts}), encoding="utf-8")
 
@@ -398,7 +342,8 @@ class RunTest(unittest.TestCase):
         self.cfg.mode, self.cfg.token = "live", "T"
         manifest = json.loads(self.cfg.manifest.read_text())
         for e in manifest["posts"].values():
-            e["images"] = [e["image"], e["image"].replace(".jpg", "-2.jpg"), e["image"].replace(".jpg", "-3.jpg")]
+            k = e["images"][0]
+            e["images"] = [k, k.replace(".jpg", "-2.jpg"), k.replace(".jpg", "-3.jpg")]
         self.cfg.manifest.write_text(json.dumps(manifest))
         n = iter(range(10))
         self.graph_routes[("POST", "17841/media")] = lambda: {"id": f"K{next(n)}"}
@@ -435,24 +380,20 @@ class RunTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             daily_post.run(self.cfg, self.deps)
 
-    def test_app_line_on_wednesday_and_sunday(self):
-        self.assertEqual(daily_post.app_line_for(date(2026, 11, 11)), APP_LINE)  # 수
+    def test_app_line_only_on_sunday(self):
         self.assertEqual(daily_post.app_line_for(date(2026, 11, 15)), APP_LINE)  # 일
+        self.assertEqual(daily_post.app_line_for(date(2026, 11, 11)), "")  # 수(12/7 전엔 수·일)
         self.assertEqual(daily_post.app_line_for(date(2026, 11, 12)), "")
 
-    def test_app_slide_is_added_on_wednesday(self):
-        manifest = json.loads(self.cfg.manifest.read_text())
-        manifest["app_slide"] = {"image": "cards/app-0123456789.jpg", "alt_text": "App."}
-        for e in manifest["posts"].values():
-            e["images"], e["alt_texts"] = [e["image"], e["image"].replace(".jpg", "-2.jpg")], ["a", "b"]
-        self.cfg.manifest.write_text(json.dumps(manifest))
+    def test_one_page_with_the_note_in_the_caption(self):
         state = daily_post.State(self.cfg.state_dir)
-        wed = daily_post.plan(self.cfg, date(2026, 11, 18), state)
+        sun = daily_post.plan(self.cfg, date(2026, 11, 15), state)
         thu = daily_post.plan(self.cfg, date(2026, 11, 19), state)
-        self.assertEqual((wed["images"][-1], wed["alt_texts"][-1]), ("cards/app-0123456789.jpg", "App."))
-        self.assertEqual(len(wed["images"]), 3)
-        self.assertEqual(len(thu["images"]), 2)
-        self.assertIn(APP_LINE, wed["caption"])
+        self.assertEqual((len(sun["images"]), len(thu["images"])), (1, 1))  # 앱 안내 장은 붙이지 않는다
+        self.assertIn(APP_LINE, sun["caption"])
+        self.assertNotIn(APP_LINE, thu["caption"])
+        self.assertIn("What it can mean today:\nA short note.", thu["caption"])
+        self.assertTrue(thu["caption"].startswith("“Blessed is the man.”\nPsalm 1:1 (WEB)"))
 
     def test_runway_counts_ready_days(self):
         manifest = json.loads(self.cfg.manifest.read_text())
@@ -540,8 +481,8 @@ class PostCheckTest(unittest.TestCase):
         self.manifest = json.loads((Path(self.dir.name) / "m.json").read_text())
         self.expected = app_verse_for(self.DAY).verse_id
         e = self.manifest["posts"][self.expected]
-        e.update(display_ref="Psalm 34:18", hook="For the days you look fine.", kicker="When you’re falling apart")
-        self.caption = f"{e['hook']}\n\n“The LORD is near.”\n{e['display_ref']} (WEB)\n\n#bibleverse"
+        e.update(display_ref="Psalm 34:18", text="The LORD is near to those who have a broken heart.")
+        self.caption = f"“{e['text']}”\n{e['display_ref']} (WEB)\n\nWhat it can mean today:\nA note.\n\n#bibleverse"
         self.media = []
         self.fake = FakeGraph({("GET", "17841/media"): lambda: {"data": self.media}})
         self.client = InstagramClient("SECRET", "17841", opener=self.fake, sleep=lambda s: None)
@@ -571,18 +512,25 @@ class PostCheckTest(unittest.TestCase):
         res = self.check()
         self.assertEqual((res.status, res.exit_code, res.verse_id), ("posted", 0, self.expected))
         ko = self.manifest["posts"][self.expected]["ko_reference"]
-        self.assertEqual(res.notice, f"✅ 인스타 게시 완료(11/12) — {ko} 「When you’re falling apart」 · https://www.instagram.com/p/x/")
+        self.assertEqual(res.notice, f"✅ 인스타 게시 완료(11/12) — {ko} (Psalm 34:18) · https://www.instagram.com/p/x/")
         self.assertLessEqual(len(res.notice), 200)
         call = self.fake.calls[0]
         self.assertEqual(call[2]["limit"], "15")
         self.assertIn("media_product_type", call[2]["fields"])
 
+    def test_old_caption_is_still_identified(self):
+        # 12/7 전 캡션은 훅으로 시작했다 — 본문과 장절이 들어 있으면 같은 말씀으로 안다
+        e = self.manifest["posts"][self.expected]
+        old = f"For the days you look fine.\n\n“{e['text']}” {e['display_ref']} (WEB)\n\nSwipe for the note.\n\n#bibleverse"
+        self.assertEqual(post_check.identify(old, self.manifest["posts"], prefer=self.expected), self.expected)
+        self.assertEqual(post_check.identify("Another verse.\nPsalm 34:18", self.manifest["posts"]), "")
+
     def test_runway_warning_and_substitute(self):
         third = app_verse_for(self.DAY + timedelta(days=3)).verse_id
         del self.manifest["posts"][third]
         other = next(v for v in self.manifest["posts"] if v != self.expected)
-        self.manifest["posts"][other].update(display_ref="Isaiah 41:10", hook="Not alone today.")
-        self.media = [self.item("2026-11-12T12:00:27+0000", "Not alone today.\n\nIsaiah 41:10")]
+        self.manifest["posts"][other].update(display_ref="Isaiah 41:10", text="Don’t you be afraid, for I am with you.")
+        self.media = [self.item("2026-11-12T12:00:27+0000", "“Don’t you be afraid, for I am with you.”\nIsaiah 41:10 (WEB)")]
         res = self.check()
         self.assertEqual((res.status, res.verse_id, res.runway), ("posted", other, 3))
         self.assertIn("대신 올라감", res.notice)
@@ -652,49 +600,57 @@ class ManifestDataTest(unittest.TestCase):
         bad = {vid: p for vid, e in self.manifest["posts"].items() if (p := find_post_problems(e))}
         self.assertEqual(bad, {})
 
-    def test_slides_and_alt_texts(self):
+    def test_one_page_each_with_alt_text(self):
         keys = [k for e in self.manifest["posts"].values() for k in e["images"]]
         self.assertEqual(len(keys), len(set(keys)))
         for vid, e in self.manifest["posts"].items():
-            self.assertTrue(1 <= len(e["images"]) <= 9, vid)  # 앱 안내 장 자리 하나를 남긴다
-            self.assertEqual(len(e["images"]), len(e["alt_texts"]), vid)
-        self.assertIn("image", self.manifest["app_slide"])
+            self.assertEqual(len(e["images"]), 1, vid)  # 성경 지면 한 장(12/7)
+            self.assertEqual(e["alt_texts"], [e["alt_text"]], vid)
+            self.assertIn(e["display_ref"], e["alt_text"], vid)
+        self.assertNotIn("app_slide", self.manifest)  # 앱 안내 장은 없앴다
+
+    def test_every_post_has_a_page(self):
+        from instagram.posts import page_context
+
+        for vid, e in self.manifest["posts"].items():
+            ctx = page_context(e["ref"])
+            self.assertTrue(ctx["main"], vid)
+            self.assertTrue(ctx["prev"] or ctx["next"], vid)
 
 
 @unittest.skipUnless(COPY_JSON.exists(), "카피 없음")
 class CopyDataTest(unittest.TestCase):
-    """instagram/copy_en.json — 손으로 쓴 카피가 규칙을 지키는지."""
+    """instagram/copy_en.json — 말씀마다 주제 해시태그 하나(12/7 부터 그것뿐)."""
 
-    def test_copy_rules(self):
+    def test_copy_is_topic_only(self):
         copies = load_copy()
         ids = {i["verse_id"] for i in load_daily_verses()}
         self.assertEqual(sorted(set(copies) - ids), [])
-        bad = {}
-        for vid, c in copies.items():
-            self.assertNotIn("scene", c, vid)  # 그림 장은 11/19 에 뺐다
-            p = (find_copy_problems(c["label"], limit=40, field="label")
-                 + find_copy_problems(c["hook"], limit=125, field="hook")
-                 + find_copy_problems(c["cta"], limit=100, field="cta") + find_slide_problems(c))
-            if p:
-                bad[vid] = p
+        bad = {vid: c for vid, c in copies.items() if set(c) != {"topic"} or c["topic"] not in TOPIC_PAIRS}
         self.assertEqual(bad, {})
 
-    def test_highlight_is_in_the_card_text(self):
-        from instagram.posts import localize_all
 
-        copies = load_copy()
-        items = [i for i in load_daily_verses() if i["verse_id"] in copies]
-        en = localize_all(items)
-        missing = [vid for vid, c in copies.items() if c["emph"] not in card_text(en[vid]["text"])]
-        self.assertEqual(missing, [])
-        # 표지의 한 단어도 본문에 그대로 있어야 둘째 장으로 이어진다
-        words = {vid: p for vid, c in copies.items() if (p := find_slide_problems(c, card_text(en[vid]["text"])))}
-        self.assertEqual(words, {})
+class PageSlideTest(unittest.TestCase):
+    """성경 지면 한 장 — 머리말(책·장), 오늘의 절은 진하게, 앞뒤 절은 흐리게(12/7 사용자 결정)."""
 
+    def test_page_context(self):
+        from instagram.posts import page_context
 
-class SlideOrderTest(unittest.TestCase):
-    """캐러셀 순서 — 표지(말씀 한 줄) → 말씀 전문(표지가 절 전체면 뺌) → 앱 풀이, 모든 장이 같은 분위기
-    (11/19 분위기 결정, 11/23 표지를 말씀 중심으로)."""
+        ctx = page_context("James 1:5")
+        self.assertEqual(ctx["head"], "JAMES 1")
+        self.assertEqual([n for n, _ in ctx["prev"]], [3, 4])
+        self.assertEqual([n for n, _ in ctx["next"]], [6, 7])
+        self.assertTrue(ctx["main"][0][1].startswith("But if any of you lacks wisdom"))
+        psalm = page_context("Psalms 37:23-24")
+        self.assertEqual((psalm["head"], [n for n, _ in psalm["main"]]), ("PSALM 37", [23, 24]))
+        half = page_context("John 8:11b")  # 하반절도 지면에는 절 전체
+        self.assertEqual([n for n, _ in half["main"]], [11])
+        first = page_context("Genesis 1:1")
+        self.assertEqual(first["prev"], [])
+        with self.assertRaises(ValueError):
+            page_context("Not a ref")
+        with self.assertRaises(ValueError):
+            page_context("James 1:99")
 
     def load(self):
         import importlib.util
@@ -705,47 +661,16 @@ class SlideOrderTest(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod
 
-    def test_cover_first(self):
-        mod = self.load()
-        entry = {"text": "Be still, and know that I am God.", "display_ref": "Psalm 46:10", "alt_text": "Verse alt.",
-                 "note": "A note."}
-        copy = {"label": "When it’s loud", "emph": "Be still,", "pal": "mist", "topic": "#peace", "word": "Be still.",
-                "line": "Be still…"}
-        slides = mod.slides_for(entry, copy)
-        self.assertEqual([s["kind"] for s, _ in slides], ["cover", "verse", "note"])
-        self.assertEqual({s["mood"] for s, _ in slides}, {"peace"})
-        self.assertEqual({s["pal"] for s, _ in slides}, {"mist"})
-        cover, alt = slides[0]
-        self.assertEqual((cover["word"], cover["line"], cover["ref"]), ("Be still.", "Be still…", "Psalm 46:10"))
-        self.assertIn("Daily Bible Verse. When it’s loud: “Be still…” Psalm 46:10", alt)
-        self.assertEqual([s["arrow"] for s, _ in slides], [True, True, False])
-        copy["mood"] = "comfort"
-        self.assertEqual({s["mood"] for s, _ in mod.slides_for(entry, copy)}, {"comfort"})
-
-    def test_whole_verse_on_cover_drops_the_verse_slide(self):
-        mod = self.load()
-        entry = {"text": "Be still, and know that I am God.", "display_ref": "Psalm 46:10", "alt_text": "Verse alt.",
-                 "note": "A note."}
-        copy = {"label": "When it’s loud", "emph": "Be still,", "pal": "mist", "topic": "#peace", "word": "Be still.",
-                "line": "Be still, and know that I am God."}
-        slides = mod.slides_for(entry, copy)
-        self.assertEqual([s["kind"] for s, _ in slides], ["cover", "note"])
-        self.assertEqual([s["arrow"] for s, _ in slides], [True, False])
-
-    def test_card_html_carries_the_mood(self):
+    def test_page_html(self):
         from instagram.card import slide_html
 
-        doc = slide_html({"kind": "cover", "pal": "twilight", "mood": "comfort", "label": "When it hurts",
-                          "word": "Near.", "line": "The LORD is near to those who have a broken heart, and saves "
-                          "those who have a crushed spirit.", "emph": "The LORD is near to those who have a broken heart,",
-                          "ref": "Psalm 34:18"})
-        self.assertIn("m-comfort", doc)
-        self.assertIn('class="fx stars"', doc)  # 어두운 팔레트의 위로 = 별
-        self.assertIn("Daily Bible Verse", doc)
-        self.assertIn('<div class="ghost">Near</div>', doc)  # 오늘의 한 단어는 배경으로
-        self.assertIn("“<mark>The LORD is near to those who have a broken heart</mark>, and saves", doc)
-        verse = slide_html({"kind": "verse", "pal": "paper", "mood": "wisdom", "label": "L", "text": "Be wise.",
-                            "emph": "wise", "ref": "Proverbs 1:1"})
-        self.assertIn('class="fx wrule"', verse)
-        app = slide_html({"kind": "app", "pal": "brand", "headline": "H", "body": "B", "mood": "joy"})
-        self.assertNotIn('class="fx', app)  # 앱 안내 장은 브랜드 장 그대로
+        slide = self.load().page_slide({"ref": "Hebrews 13:5", "display_ref": "Hebrews 13:5"})
+        self.assertEqual((slide["kind"], slide["head"], slide["ref"]), ("page", "HEBREWS 13", "Hebrews 13:5"))
+        doc = slide_html(slide)
+        self.assertIn('<p class="main"><sup>5</sup>Be free from the love of money', doc)
+        self.assertIn('<p class="nb"><sup>4</sup>', doc)
+        self.assertIn('<div class="ref">Hebrews 13:5</div>', doc)
+        for gone in ("Daily Bible Verse", "written with AI", "WEB", "<mark>", "ghost"):
+            self.assertNotIn(gone, doc)
+        with self.assertRaises(ValueError):
+            slide_html({"kind": "cover"})

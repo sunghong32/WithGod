@@ -1,26 +1,15 @@
-"""Daily Verse 캐러셀 슬라이드(1080×1350 JPEG) 렌더러 — 이 맥에서만 돈다 (이슈 #62).
+"""Daily Verse 카드(1080×1350 JPEG) 렌더러 — 이 맥에서만 돈다 (이슈 #62).
 
-디자인은 런칭 게시물(`docs/instagram/tools/make_launch_posts.py`)과 같은 틀이다 — 감정별 하늘빛 팔레트 +
-필름 질감, Fraunces 본문, 핵심 구절 형광펜, 왼쪽 정렬, 아래 @withgod.app. 프로필 그리드가 런칭 9개와
-한 계정으로 보여야 해서 팔레트·글꼴·여백 값을 그대로 옮겼다.
+**성경 지면 한 장(12/7 사용자 결정).** 성경책 한 페이지를 잘라 온 모양이다 — 맨 위에 책·장 머리말
+(「JAMES 1」), 가운데 오늘의 절을 진하게, 그 앞뒤 절은 같은 크기로 흐리게 깔았다가 위아래로 사라지게,
+절 번호는 성경처럼 위첨자, 아래에 장절과 아주 작은 @withgod.app. 종이 바탕 한 가지, 사진·그림·라벨·형광펜·
+배경 단어·화살표는 없다.
+12/7 사용자: 그 전 카드(감정 팔레트 + 라벨 스티커 + 형광펜 + 큰 배경 단어 + 앱 풀이 장)는 "예쁜 카드·광고
+카드 같아서 성경 말씀으로 처음에 와닿지 않는다". 그 무렵 피드 31개의 저장이 0, 도달 평균 7이었다.
+앱 풀이는 카드에서 빼고 캡션에 싣는다(caption.build_caption).
 
-슬라이드 종류(한 게시물 = 표지 → [말씀] → 앱 풀이, 수·일요일엔 + 앱 안내):
-- cover: 표지(그리드·피드에 보이는 장). 위에서부터 「Daily Bible Verse」 → 감정 라벨 스티커(수평) → 말씀 한 줄
-  (카피의 `line`, 가장 큰 글씨) → 장절. 오늘의 한 단어(`word`)는 아래 빈 곳에 아주 크고 옅게 깐다.
-  11/23 사용자: "대충 넘기면 성경 게시글인지 안 보인다" — 그 전 표지는 한 단어를 300px 로 크게 둔 것이었다.
-  말씀은 분위기와 상관없이 늘 위쪽에서 시작한다(아래에 두면 배경 단어와 겹쳐 읽기 어렵다).
-  그림·사진은 쓰지 않는다(11/19 사용자: "사진을 안 쓰는 방향으로 우리만의 디자인").
-- verse: 말씀 전문 + 라벨 + 참조. 표지 한 줄이 절 전체면 빠진다(같은 말씀을 두 번 보여 주지 않는다).
-- note: 앱의 영어 풀이 전문(AI 로 쓴 것이라 그렇게 밝힌다). 캡션 대신 카드에 실어 게시물 하나로 읽히게 한다.
-- app: 앱 안내(수·일요일만).
-
-분위기(`mood`, 카피의 주제 태그에서 정한다 — caption.mood_for): 표지·말씀·풀이 장이 같은 배경 요소를 써서
-넘겨도 한 장처럼 이어진다. 오늘의 말씀이 늘 밝지는 않아서(11/19 사용자) 말씀 성격에 따라 바꾼다.
-- comfort 위로: 둥근 달빛(어두운 팔레트면 옅은 별), 표지 배경 단어는 기울임
-- hope 소망: 아래에서 빛이 올라옴(어두운 팔레트면 별 — 밤에서 시작하는 소망)
-- peace 평안: 왼쪽 위 둥근 빛
-- wisdom 지혜: 말씀·풀이 장 위쪽에 강조색 선, 표지 배경 단어는 기울임
-- joy 기쁨: 오른쪽 위 해
+본문은 WEB 원문 그대로 절마다 싣는다(`posts.page_context`) — 앱 변환(card_text)의 말줄임표·따옴표 맞춤은
+캡션에만 쓴다. 지면이라 앞뒤 절이 이어지기 때문이다.
 
 HTML 을 Chrome 헤드리스로 찍고 Pillow 로 JPEG 로 바꾼다(API 는 JPEG 만 받는다). 운영 서버(1GB)는 렌더하지
 않는다 — 미리 찍어 S3 에 올려 두고 서버는 게시만 한다.
@@ -28,7 +17,6 @@ HTML 을 Chrome 헤드리스로 찍고 Pillow 로 JPEG 로 바꾼다(API 는 JPE
 from __future__ import annotations
 
 import html
-import re
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -40,337 +28,101 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 W, H = 1080, 1350
 JPEG_QUALITY = 92
 
-# 어두운 팔레트 — 형광펜 대신 이탤릭 강조색을 쓴다(런칭과 같다).
-DARK = {"brand", "night", "twilight", "sage"}
+# 오늘의 절 글자 크기 — 이 높이에 들어갈 때까지 줄인다. 앞뒤 절도 같은 크기(지면이라).
+MAIN_MAX_PX, MAIN_MIN_PX, MAIN_LIMIT_H = 58, 36, 640
 
 CSS = """
-@font-face{font-family:"WGDisplay";src:url(FONTS/Fraunces-Variable.ttf);font-weight:100 900;font-style:normal}
-@font-face{font-family:"WGDisplay";src:url(FONTS/Fraunces-Italic-Variable.ttf);font-weight:100 900;font-style:italic}
+@font-face{font-family:"WGBook";src:url(FONTS/NotoSerif-Regular.ttf)}
 @font-face{font-family:"WGSans";src:url(FONTS/inter_medium.ttf);font-weight:500}
 @font-face{font-family:"WGSans";src:url(FONTS/inter_semibold.ttf);font-weight:600}
-*{box-sizing:border-box}
-html,body{margin:0;width:1080px;height:1350px;overflow:hidden}
+*{box-sizing:border-box;margin:0}
+html,body{width:1080px;height:1350px;overflow:hidden}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-.s{position:relative;width:1080px;height:1350px;overflow:hidden;background:var(--bg);color:var(--ink);
-  font-family:"WGDisplay",Georgia,serif;font-variation-settings:"SOFT" 50,"WONK" 0}
-.s::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--grain);mix-blend-mode:multiply;
+.s{position:relative;width:1080px;height:1350px;overflow:hidden;background:#f4eee2}
+/* 종이 가장자리가 살짝 어둡게 */
+.s::before{content:"";position:absolute;inset:0;
+  background:radial-gradient(1200px 900px at 50% 45%,transparent 55%,rgba(120,95,60,.10))}
+/* 종이 결 */
+.s::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:multiply;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .9 0'/></filter><rect width='300' height='300' filter='url(%23n)'/></svg>")}
-
-/* 팔레트(런칭과 같은 값) */
-.p-brand{--bg:radial-gradient(900px 700px at 82% 10%,rgba(255,255,255,.22),transparent 60%),
-  linear-gradient(170deg,#2B5FBF 0%,#3A78D4 50%,#5A90E0 100%);
-  --ink:#FFF8EC;--soft:rgba(255,248,236,.9);--muted:rgba(255,248,236,.74);--accent:#FFDFA8;
-  --tag-bg:#FFDFA8;--tag-ink:#1F3F78;--grain:.22}
-.p-dawn{--bg:radial-gradient(1000px 700px at 18% 0%,rgba(255,255,255,.8),transparent 60%),
-  linear-gradient(180deg,#D8E5F5 0%,#ECEFEE 50%,#F5E6D2 100%);
-  --ink:#17233A;--soft:#3E4A62;--muted:#5D6A80;--accent:#2F64B5;--mark:rgba(118,168,236,.42);
-  --tag-bg:#2F64B5;--tag-ink:#FFF8EC;--grain:.3}
-.p-paper{--bg:radial-gradient(1000px 800px at 80% 0%,rgba(255,255,255,.75),transparent 60%),
-  linear-gradient(180deg,#F3F0E9 0%,#EEE6D6 100%);
-  --ink:#1E2433;--soft:#454B5C;--muted:#6B6F7C;--accent:#2F64B5;--mark:rgba(118,168,236,.4);
-  --tag-bg:#1E2433;--tag-ink:#F3F0E9;--grain:.32}
-.p-night{--bg:radial-gradient(900px 700px at 78% 16%,rgba(140,150,255,.32),transparent 60%),
-  linear-gradient(180deg,#0E1433 0%,#1E2758 48%,#4B4A86 82%,#8A6F9E 100%);
-  --ink:#FBF4E6;--soft:rgba(251,244,230,.9);--muted:rgba(251,244,230,.7);--accent:#F6D9A8;
-  --tag-bg:#F6D9A8;--tag-ink:#1E2758;--grain:.26}
-.p-mist{--bg:radial-gradient(1000px 600px at 30% 0%,rgba(255,255,255,.75),transparent 60%),
-  linear-gradient(180deg,#B9CCDF 0%,#DCE2E4 45%,#F1E6D3 80%,#F4DDC0 100%);
-  --ink:#1E2B3D;--soft:#3B4A5E;--muted:#4E6178;--accent:#2F5A8C;--mark:rgba(120,165,220,.45);--grain:.24}
-.p-twilight{--bg:radial-gradient(800px 600px at 22% 92%,rgba(255,190,150,.32),transparent 60%),
-  linear-gradient(180deg,#252A55 0%,#3B4180 52%,#7671AA 100%);
-  --ink:#FBF4EC;--soft:rgba(251,244,236,.9);--muted:rgba(251,244,236,.72);--accent:#F7C9A2;
-  --tag-bg:#F7C9A2;--tag-ink:#252A55;--grain:.26}
-.p-lilac{--bg:radial-gradient(1000px 700px at 75% 0%,rgba(255,255,255,.7),transparent 60%),
-  linear-gradient(180deg,#D9DAEE 0%,#E8E4EF 55%,#F3E7E0 100%);
-  --ink:#221F3A;--soft:#403C5E;--muted:#5B5878;--accent:#4B4590;--mark:rgba(160,150,230,.42);--grain:.28}
-.p-sand{--bg:radial-gradient(900px 700px at 82% 8%,rgba(255,241,214,.75),transparent 60%),
-  linear-gradient(180deg,#ECDDC7 0%,#E5CFB1 60%,#DCBD99 100%);
-  --ink:#35251A;--soft:#553D2C;--muted:#7A5B43;--accent:#8A4B26;--mark:rgba(236,168,80,.58);--grain:.32}
-.p-rose{--bg:radial-gradient(900px 600px at 28% 0%,rgba(255,242,236,.75),transparent 60%),
-  linear-gradient(180deg,#EED8D3 0%,#E4BFBC 55%,#D5A6AA 100%);
-  --ink:#3A1E28;--soft:#5A3442;--muted:#7A4C58;--accent:#8E3F55;--mark:rgba(255,228,208,.95);--grain:.28}
-.p-sage{--bg:radial-gradient(800px 600px at 82% 12%,rgba(255,245,215,.34),transparent 60%),
-  linear-gradient(180deg,#2C463B 0%,#4A6A58 55%,#7F9A83 100%);
-  --ink:#F6F1E4;--soft:rgba(246,241,228,.9);--muted:rgba(246,241,228,.74);--accent:#F3DFA2;
-  --tag-bg:#F3DFA2;--tag-ink:#2C463B;--grain:.26}
-.p-sagelight{--bg:radial-gradient(1000px 700px at 20% 0%,rgba(255,255,255,.7),transparent 60%),
-  linear-gradient(180deg,#DCE5D9 0%,#E7EADF 55%,#F1E9D8 100%);
-  --ink:#22332A;--soft:#3E5246;--muted:#567062;--accent:#3D6B52;--mark:rgba(170,205,140,.62);--grain:.3}
-.p-sunrise{--bg:radial-gradient(760px 520px at 50% 106%,rgba(255,247,224,.95),transparent 70%),
-  linear-gradient(180deg,#F2D9A6 0%,#F1C78A 52%,#EBB37E 100%);
-  --ink:#3B2513;--soft:#5A3B22;--muted:#7A5330;--accent:#9A4B1C;--mark:rgba(255,249,232,.85);--grain:.3}
-
-em{font-style:italic;font-weight:inherit;color:var(--accent)}
-mark{color:inherit;background:linear-gradient(transparent 56%,var(--mark) 56%,var(--mark) 94%,transparent 94%);
-  -webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .06em}
-.dark mark{background:none;font-style:italic;color:var(--accent)}
-.foot{position:absolute;left:100px;right:100px;bottom:80px;display:flex;justify-content:space-between;
-  align-items:center;font:500 28px "WGSans";letter-spacing:.01em;color:var(--muted)}
-.foot svg{width:44px;height:44px}
-.lab{font-style:italic;font-weight:400;font-size:46px;line-height:1.2;color:var(--muted)}
-
-/* 표지(말씀) */
-.vbox{position:absolute;left:100px;right:100px;top:140px;bottom:210px;display:flex;flex-direction:column;
-  justify-content:center}
-.vtext{margin-top:40px;font-weight:400;line-height:1.36;letter-spacing:-.005em;text-wrap:pretty;max-width:880px}
-.vref{margin-top:46px;font:500 30px "WGSans";letter-spacing:.03em;color:var(--muted)}
-.vref .tr{margin-left:12px;font-size:22px;letter-spacing:.12em;opacity:.8}
-
-/* 표지 — 위에서부터 「Daily Bible Verse」 → 감정 스티커 → 말씀 → 장절, 아래에 오늘의 한 단어를 옅게 */
-.head{position:absolute;left:100px;top:104px;font-style:italic;font-weight:500;font-size:60px;line-height:1;
-  letter-spacing:-.012em;color:var(--accent);font-variation-settings:"SOFT" 100,"WONK" 0}
-.tag{position:absolute;left:100px;top:196px;font:600 30px/1 "WGSans";letter-spacing:.01em;background:var(--tag-bg,var(--ink));
-  color:var(--tag-ink,#FBF4E6);padding:16px 30px;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.10);max-width:860px}
-.cvbox{position:absolute;left:100px;right:96px;top:318px;bottom:470px;display:flex;flex-direction:column;
-  justify-content:flex-start}
-.ctext{font-weight:400;line-height:1.28;letter-spacing:-.008em;color:var(--ink);text-wrap:pretty;max-width:884px;
-  font-variation-settings:"SOFT" 60,"WONK" 0}
-.cref{margin-top:40px;font:600 38px "WGSans";letter-spacing:.015em;color:var(--ink)}
-.cref .tr{margin-left:14px;font:500 24px "WGSans";letter-spacing:.12em;color:var(--muted)}
-.ghost{position:absolute;left:-30px;bottom:150px;font-weight:700;font-size:420px;line-height:.8;white-space:nowrap;
-  letter-spacing:-.05em;color:var(--ink);opacity:.07;font-variation-settings:"SOFT" 100,"WONK" 1;pointer-events:none}
-.dark .ghost{opacity:.09}
-.m-comfort .ghost,.m-wisdom .ghost{font-style:italic;font-weight:400}
-
-/* 분위기별 배경 요소(표지·말씀·풀이 장 공통) */
-.fx{position:absolute;pointer-events:none}
-.stars{left:0;top:0;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.55;
-  box-shadow:120px 160px #fff,300px 90px #fffbe8,520px 210px #fff,760px 120px #fff,900px 300px #fffbe8,
-  640px 380px #fff,210px 330px #fff,980px 70px #fff,420px 60px #fff,840px 470px #fff,60px 520px #fff,
-  350px 470px #fffbe8,1010px 560px #fff,700px 600px #fffbe8}
-.moon{right:-120px;top:-120px;width:560px;height:560px;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,255,255,.6),rgba(255,255,255,0) 68%)}
-.dark .moon{background:radial-gradient(circle,rgba(255,236,210,.30),rgba(255,236,210,0) 68%)}
-.rise{left:-25%;right:-25%;bottom:-460px;height:1100px;border-radius:50%;
-  background:radial-gradient(closest-side,rgba(255,240,206,.95),rgba(255,240,206,0))}
-.dark .rise{background:radial-gradient(closest-side,rgba(255,196,140,.62),rgba(255,196,140,0))}
-.halo{left:-260px;top:-260px;width:900px;height:900px;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,255,255,.8),rgba(255,255,255,0) 68%)}
-.dark .halo{background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,0) 68%)}
-.sunr{right:-240px;top:-240px;width:860px;height:860px;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,252,236,1) 0%,rgba(255,241,200,.9) 36%,rgba(255,226,170,0) 70%)}
-.wrule{left:100px;top:118px;width:150px;height:5px;background:var(--accent)}
-
-/* 앱 풀이 */
-.nbox{position:absolute;left:100px;right:100px;top:130px;bottom:205px;display:flex;flex-direction:column;
-  justify-content:center}
-.nbox p{margin:30px 0 0;line-height:1.42;letter-spacing:-.004em;text-wrap:pretty}
-.extra{margin-top:48px;font-style:italic;font-size:40px;line-height:1.35;color:var(--muted);text-wrap:pretty}
-.src{position:absolute;left:100px;right:100px;bottom:140px;font:500 22px/1.3 "WGSans";letter-spacing:.02em;
-  color:var(--muted);opacity:.85}
-
-/* 앱 안내 */
-.cbox{position:absolute;left:100px;right:100px;top:200px;bottom:230px;display:flex;flex-direction:column;
-  justify-content:flex-end;align-items:flex-start}
-.cbox h2{margin:0;font-weight:600;font-size:116px;line-height:1.0;letter-spacing:-.028em;text-wrap:balance;
-  font-variation-settings:"SOFT" 100,"WONK" 0}
-.cbox h2 em{font-weight:500}
-.cbox p{margin:40px 0 0;font-size:48px;line-height:1.36;color:var(--soft);max-width:860px;text-wrap:pretty}
-.pill{margin-top:58px;font:600 34px/1 "WGSans";background:var(--tag-bg);color:var(--tag-ink);padding:22px 40px;
-  border-radius:999px;transform:rotate(-2deg);transform-origin:left center;box-shadow:0 10px 24px rgba(0,0,0,.12)}
+.head{position:absolute;top:96px;left:120px;right:120px;display:flex;align-items:center;gap:28px;
+  font:500 24px "WGSans";letter-spacing:.32em;color:#9a8e7a;white-space:nowrap}
+.head i{flex:1;height:1px;background:#d8cdb9}
+.col{position:absolute;top:190px;bottom:230px;left:120px;right:120px;display:flex;flex-direction:column;
+  font-family:"WGBook";line-height:1.52;color:#2a231c}
+.prev,.next{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:.35em}
+.prev{justify-content:flex-end;-webkit-mask-image:linear-gradient(to bottom,transparent 12%,#000 92%)}
+.next{justify-content:flex-start;-webkit-mask-image:linear-gradient(to top,transparent 12%,#000 92%)}
+.nb{color:#b8ad99;flex:none}
+.main{padding:.55em 0;flex:none;text-wrap:pretty}
+sup{font:600 .5em "WGSans";vertical-align:.75em;margin-right:.35em;letter-spacing:0}
+.nb sup{color:#c9bfae}
+.main sup{color:#a0763f}
+.ref{position:absolute;left:0;right:0;bottom:128px;text-align:center;font:500 26px "WGSans";
+  letter-spacing:.06em;color:#8a7e6a}
+.handle{position:absolute;left:0;right:0;bottom:56px;text-align:center;font:500 22px "WGSans";
+  letter-spacing:.04em;color:#c2b8a5}
 """
 
-# 상자를 넘치면 글자를 2px씩 줄이고, 마지막 줄 외톨이 단어를 피한다(런칭과 같은 방식).
-FIT_JS = """
-<script>
-function overflows(box){
-  var b = box.getBoundingClientRect(), kids = box.children;
-  var top = kids[0].getBoundingClientRect().top;
-  var bottom = kids[kids.length - 1].getBoundingClientRect().bottom;
-  return top < b.top - 1 || bottom > b.bottom + 1;
-}
-function fit(sel, boxSel, minPx){
-  document.querySelectorAll(sel).forEach(function(el){
-    var box = el.closest(boxSel), size = parseFloat(getComputedStyle(el).fontSize), guard = 0;
-    while ((overflows(box) || el.scrollWidth > el.clientWidth + 1) && size > minPx && guard++ < 80) {
-      size -= 2; el.style.fontSize = size + 'px';
-    }
-  });
-}
-function wrapWords(el){
-  var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
-  nodes.forEach(function(t){
-    var frag = document.createDocumentFragment();
-    t.nodeValue.split(/(\\s+)/).forEach(function(p){
-      if (!p) return;
-      if (/^\\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); return; }
-      var s = document.createElement('span'); s.className = 'w'; s.textContent = p; frag.appendChild(s);
-    });
-    t.parentNode.replaceChild(frag, t);
-  });
-}
-function noOrphan(sel){
-  document.querySelectorAll(sel).forEach(function(el){
-    wrapWords(el);
-    var ws = el.querySelectorAll('span.w');
-    if (ws.length < 4) return;
-    var base = el.clientWidth;
-    for (var cut = 0; cut <= 200; cut += 10) {
-      el.style.maxWidth = (base - cut) + 'px';
-      if (ws[ws.length - 1].getBoundingClientRect().top === ws[ws.length - 2].getBoundingClientRect().top) return;
-    }
-    el.style.maxWidth = base + 'px';
-  });
-}
-function fitGhost(){
-  // 배경 단어가 오른쪽 밖으로 잘려 「Humilit」처럼 끊기지 않게 폭에 맞춘다(왼쪽만 살짝 넘친다).
-  document.querySelectorAll('.ghost').forEach(function(el){
-    var size = parseFloat(getComputedStyle(el).fontSize), guard = 0;
-    while (el.getBoundingClientRect().right > 1080 - 24 && size > 200 && guard++ < 80) {
-      size -= 6; el.style.fontSize = size + 'px';
-    }
-  });
-}
-document.fonts.ready.then(function(){
-  fit('.vtext', '.vbox', 38); noOrphan('.vtext'); fit('.vtext', '.vbox', 38);
-  fit('.ctext', '.cvbox', 46); noOrphan('.ctext'); fit('.ctext', '.cvbox', 46);
-  fitGhost();
-  fit('.nbox p', '.nbox', 32); noOrphan('.nbox p'); fit('.nbox p', '.nbox', 32);
-  fit('.cbox h2', '.cbox', 56);
+FIT_JS = f"""<script>
+document.fonts.ready.then(function(){{
+  var m = document.querySelector('.main'), s = {MAIN_MAX_PX};
+  m.style.fontSize = s + 'px';
+  while (s > {MAIN_MIN_PX} && m.scrollHeight > {MAIN_LIMIT_H}) {{ s -= 1; m.style.fontSize = s + 'px'; }}
+  document.querySelectorAll('.nb').forEach(function(e){{ e.style.fontSize = s + 'px'; }});
   document.body.setAttribute('data-ready', '1');
-});
+}});
 </script>
 """
 
-ARROW = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" '
-         'stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg>')
 
-
-def verse_size(text: str) -> int:
-    """본문 길이별 시작 글자 크기(런칭 카드와 같은 계단)."""
-    n = len(text)
-    if n <= 80:
-        return 78
-    if n <= 130:
-        return 70
-    if n <= 190:
-        return 62
-    return 56
-
-
-def cover_size(text: str) -> int:
-    """표지 말씀 길이별 시작 글자 크기. 표지 말씀은 둘째 장보다 크게 — 피드에서 첫눈에 읽히는 게 표지의 일이다."""
-    n = len(text)
-    if n <= 60:
-        return 86
-    if n <= 90:
-        return 78
-    if n <= 120:
-        return 70
-    return 62
-
-
-def cover_emph(line: str, emph: str) -> str:
-    """표지 말씀의 형광펜 구절 — 한 줄의 일부일 때만(한 줄이 거의 다 강조 구절이면 칠하지 않는다).
-    강조 구절 끝의 쉼표·세미콜론은 뗀다(표지 한 줄이 그 앞에서 끝날 수 있다)."""
-    emph = (emph or "").rstrip(",;")
-    return emph if emph and emph in line and len(emph) < 0.8 * len(line) else ""
-
-
-def note_size(text: str) -> int:
-    """앱 풀이(영어 346~676자, 보통 470자) 길이별 시작 글자 크기. 넘치면 FIT_JS 가 더 줄인다."""
-    n = len(text)
-    if n <= 420:
-        return 46
-    if n <= 520:
-        return 43
-    if n <= 600:
-        return 40
-    return 38
-
-
-def marked(text: str, emph: str = "", tag: str = "mark") -> str:
-    """HTML 이스케이프 + 강조 구절(본문에 그대로 있어야 한다)을 <mark>/<em> 으로."""
-    out = html.escape(text)
-    if emph:
-        e = html.escape(emph)
-        if e not in out:
-            raise ValueError(f"강조 구절이 본문에 없다: {emph!r}")
-        out = out.replace(e, f"<{tag}>{e}</{tag}>", 1)
-    return out
-
-
-def rich(text: str) -> str:
-    """*강조* → <em>, 줄바꿈 → <br>."""
-    out = re.sub(r"\*(.+?)\*", r"<em>\1</em>", html.escape(text))
-    return out.replace("\n", "<br>")
-
-
-def lower_first(text: str) -> str:
-    return text[:1].lower() + text[1:]
-
-
-def _fx(mood: str, dark: bool, kind: str) -> str:
-    """분위기 배경 요소. 표지·말씀·풀이 장에만(앱 안내 장은 브랜드 장이라 그대로)."""
-    if not mood or kind not in ("cover", "verse", "note"):
-        return ""
-    stars = '<div class="fx stars"></div>' if dark else ""
-    return {
-        "comfort": stars + '<div class="fx moon"></div>',
-        "hope": stars + '<div class="fx rise"></div>',
-        "peace": '<div class="fx halo"></div>',
-        "wisdom": "" if kind == "cover" else '<div class="fx wrule"></div>',  # 표지는 그 자리에 Daily Bible Verse
-        "joy": '<div class="fx sunr"></div>',
-    }[mood]
-
-
-def _foot(arrow: bool) -> str:
-    return f'<div class="foot"><span>@withgod.app</span>{ARROW if arrow else ""}</div>'
+def _verses(rows: list, cls: str = "") -> str:
+    """[(절 번호, 본문)] → 절마다 위첨자 번호. cls 를 주면 절마다 문단(앞뒤 절), 없으면 한 문단 안에 이어 쓴다."""
+    parts = [f"<sup>{int(n)}</sup>{html.escape(str(t).strip())}" for n, t in rows]
+    if cls:
+        return "".join(f'<p class="{cls}">{p}</p>' for p in parts)
+    return " ".join(parts)
 
 
 def slide_html(s: dict) -> str:
-    """슬라이드 하나의 HTML. s["kind"] 별 필드는 모듈 설명 참고."""
-    k, pal = s["kind"], s["pal"]
-    cls = f"s p-{pal}" + (" dark" if pal in DARK else "")
-    arrow = s.get("arrow", False)
+    """성경 지면 한 장. s = {"kind": "page", "head": "JAMES 1", "ref": "James 1:5",
+    "prev": [[절, 본문], …], "main": [[절, 본문], …], "next": [[절, 본문], …]}."""
+    if s.get("kind") != "page":
+        raise ValueError(s.get("kind"))
+    if not s.get("main"):
+        raise ValueError("오늘의 절(main)이 비어 있다")
     e = html.escape
-    if s.get("mood"):
-        cls += f" m-{s['mood']}"
-    fx = _fx(s.get("mood", ""), pal in DARK, k)
-    if k == "cover":
-        line = s["line"]
-        body = (f'<div class="ghost">{e(s["word"].rstrip("."))}</div>'
-                '<div class="head">Daily Bible Verse</div>'
-                f'<div class="tag">{e(lower_first(s["label"]))}</div>'
-                f'<div class="cvbox"><div class="ctext" style="font-size:{cover_size(line)}px">'
-                f'“{marked(line, cover_emph(line, s.get("emph", "")))}”</div>'
-                f'<div class="cref">{e(s["ref"])}<span class="tr">WEB</span></div></div>')
-    elif k == "verse":
-        body = (f'<div class="vbox"><div class="lab">{e(lower_first(s["label"]))}</div>'
-                f'<div class="vtext" style="font-size:{verse_size(s["text"])}px">{marked(s["text"], s.get("emph", ""))}</div>'
-                f'<div class="vref">{e(s["ref"])}<span class="tr">WEB</span></div></div>')
-    elif k == "note":
-        body = (f'<div class="nbox"><div class="lab">{e(s["label"])}</div>'
-                f'<p style="font-size:{note_size(s["body"])}px">{e(s["body"])}</p></div>'
-                f'<div class="src">{e(s["source"])}</div>')
-    elif k == "app":
-        body = (f'<div class="cbox"><h2>{rich(s["headline"])}</h2>'
-                + (f'<p>{rich(s["body"])}</p>' if s.get("body") else "")
-                + '<div class="pill">Link in bio</div>'
-                + (f'<div class="extra">{rich(s["extra"])}</div>' if s.get("extra") else "")
-                + "</div>")
-    else:
-        raise ValueError(k)
+    body = (f'<div class="head"><i></i>{e(s["head"])}<i></i></div>'
+            f'<div class="col"><div class="prev">{_verses(s.get("prev") or [], "nb")}</div>'
+            f'<p class="main">{_verses(s["main"])}</p>'
+            f'<div class="next">{_verses(s.get("next") or [], "nb")}</div></div>'
+            f'<div class="ref">{e(s["ref"])}</div><div class="handle">@withgod.app</div>')
     doc = (f"<!doctype html><html><head><meta charset='utf-8'><style>{CSS}</style></head>"
-           f'<body><div class="{cls}">{fx}{body}{_foot(arrow)}</div>{FIT_JS}</body></html>')
+           f'<body><div class="s">{body}</div>{FIT_JS}</body></html>')
     return doc.replace("FONTS/", FONTS.as_uri() + "/")
 
 
-def _shoot(html_path: Path, png_path: Path) -> None:
+def _shoot(html_path: Path, png_path: Path, tries: int = 3) -> None:
     # 헤드리스 창은 가끔 보이는 높이가 창보다 짧게 잡힌다(동시 실행 때). 넉넉한 창으로 찍고 위 1350 만 쓴다.
-    with tempfile.TemporaryDirectory() as profile:
-        subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-             "--force-device-scale-factor=1", f"--window-size={W},{H + 200}",
-             "--virtual-time-budget=5000", f"--user-data-dir={profile}",
-             "--allow-file-access-from-files", f"--screenshot={png_path}", html_path.as_uri()],
-            check=True, capture_output=True, timeout=180,
-        )
+    # 여러 개를 동시에 띄우면 Chrome 이 가끔 SIGABRT 로 죽는다 — 같은 장을 다시 찍으면 된다.
+    for attempt in range(tries):
+        with tempfile.TemporaryDirectory() as profile:
+            try:
+                subprocess.run(
+                    [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                     "--force-device-scale-factor=1", f"--window-size={W},{H + 200}",
+                     "--virtual-time-budget=5000", f"--user-data-dir={profile}",
+                     "--allow-file-access-from-files", f"--screenshot={png_path}", html_path.as_uri()],
+                    check=True, capture_output=True, timeout=180,
+                )
+                return
+            except subprocess.CalledProcessError:
+                if attempt == tries - 1:
+                    raise
 
 
-def render_slides(jobs: list[tuple[dict, Path]], workers: int = 6) -> list[Path]:
-    """jobs: [(슬라이드, 저장할 .jpg 경로)] → 저장한 경로 목록."""
+def render_slides(jobs: list[tuple[dict, Path]], workers: int = 3) -> list[Path]:
+    """jobs: [(슬라이드, 저장할 .jpg 경로)] → 저장한 경로 목록. Chrome 을 6개씩 띄우면 가끔 SIGABRT 로 죽어 3개씩."""
     from PIL import Image
 
     work = Path(tempfile.mkdtemp(prefix="ig-daily-"))
@@ -412,17 +164,4 @@ def grid_preview(images: list[Path], dst: Path, cols: int = 3) -> Path:
         r, c = divmod(i, cols)
         grid.paste(thumb, (c * (tw + gap), r * (th + gap)))
     grid.save(dst)
-    return dst
-
-
-def sheet(images: list[Path], dst: Path, width: int = 360) -> Path:
-    """캐러셀 한 게시물을 옆으로 이어 붙인 미리보기."""
-    from PIL import Image
-
-    h = round(width * H / W)
-    gap = 12
-    out = Image.new("RGB", (len(images) * (width + gap) - gap, h), (255, 255, 255))
-    for i, p in enumerate(images):
-        out.paste(Image.open(p).resize((width, h), Image.LANCZOS), (i * (width + gap), 0))
-    out.save(dst)
     return dst
