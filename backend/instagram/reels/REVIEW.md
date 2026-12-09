@@ -152,6 +152,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/11 금 | 성 패트릭의 흉갑 기도(옛 기도문) | S | He spent the rest of his life in Ireland — with Christ before him, and behind him. (바로 앞 금색 이사야 52:12) | 집 안에서 본 초가 돌집 문간 — 들어서는 패트릭과 화롯가에서 올려다보는 가족, 불빛 + 문밖 낮빛 |
 | 12/9 수 | Mia 4화 $38 | A | Give God tomorrow’s math. Write down just today. | 눈 덮인 건물 계단에 앉아 통화하며 말하는 Mia, 얼굴 3/4, 맑은 낮 |
 | 12/7 월 | 요나 | V | (금색) “If I take the wings of the dawn … your right hand will hold me.” Psalm 139:9–10 — 앞줄 “If you’re running today, this is still true:” | 요나가 정면을 보며 걸어옴, 한낮 바닷가 흙길 |
 | 12/4 금 | 나사렛에서 베들레헴까지(그 시절 생활) | R | They didn’t choose those 80 miles. God walked every one with them — and He walks the road you didn’t choose, too. | 인물 없는 양피지 지도, 다 그려진 길 끝 베들레헴에 별빛 |
