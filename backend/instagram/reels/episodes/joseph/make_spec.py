@@ -2,7 +2,8 @@
 사용: python3 make_spec.py <작업폴더>   (작업폴더에 picks.json·cams.json·art/ — 이 폴더의 것을 복사해 쓴다)
 
 자막 위치(top/low)는 cams.json 의 "pos" — 얼굴이 아래쪽이면 top. 금색은 마태복음 1:23 하나뿐(REVIEW T1), 천사의 말(1:20)은 흰 자막에 장절 없이.
-그림 컷은 compose.py 의 마디 머리(3.0초 간격)에 맞춘다 — 작업장 3.0 · 결심 9.0 · 꿈 18.0 · 아침 33.0("Light") · 집 39.0 · 손 45.0.
+그림 컷은 compose.py 의 마디 머리(3.0초 간격)에 맞춘다 — 작업장 3.0 · 임신 소식·결심 6.0 · 꿈 21.0 · 아침 33.0("Light") · 집 39.0 · 손 45.0.
+12/14 사용자 지적으로 다시 씀: 훅은 무너진 계획으로("아이가 자기 아이가 아니다" 금지), 성령 잉태는 마태복음 순서대로 앞에, 금색은 "…God with us." 만(임마누엘 X).
 """
 import json
 import sys
@@ -23,10 +24,10 @@ DUR = 60.0
 shots = [
     # 첫 화면: 밤, 상처받은 얼굴 — 0~1.3초에 1.2배로 밀고 들어가 3.0초에 작업장으로 컷
     {'img': ART['a_night'], 't0': 0.0, 't1': 3.0, 'cam': [at(0, 'face0'), at(1.3, 'face1'), at(3.0, 'face1')]},
-    {'img': ART['b_shop'], 't0': 3.0, 't1': 9.0, 'fade': 0.3, 'cam': [at(3.0, 'shop0'), at(9.2, 'shop1')]},
-    {'img': ART['c_plan'], 't0': 9.0, 't1': 18.0, 'fade': 0.5, 'cam': [at(9.0, 'plan0'), at(18.2, 'plan1')]},
-    {'img': ART['d_dream'], 't0': 18.0, 't1': 33.0, 'fade': 0.7,
-     'cam': [at(18.0, 'dream0'), at(26.0, 'dream1'), at(33.2, 'dream2')]},
+    {'img': ART['b_shop'], 't0': 3.0, 't1': 6.0, 'fade': 0.3, 'cam': [at(3.0, 'shop0'), at(6.2, 'shop1')]},
+    {'img': ART['c_plan'], 't0': 6.0, 't1': 21.0, 'fade': 0.5, 'cam': [at(6.0, 'plan0'), at(21.2, 'plan1')]},
+    {'img': ART['d_dream'], 't0': 21.0, 't1': 33.0, 'fade': 0.7,
+     'cam': [at(21.0, 'dream0'), at(26.5, 'dream1'), at(33.2, 'dream2')]},
     # 밝아지는 순간 — 찬송가 "Light" 마디 머리(33.0)
     {'img': ART['e_morning'], 't0': 33.0, 't1': 39.0, 'fade': 0.6, 'cam': [at(33.0, 'morn0'), at(39.2, 'morn1')]},
     {'img': ART['f_home'], 't0': 39.0, 't1': 45.0, 'fade': 0.5, 'cam': [at(39.0, 'home0'), at(45.2, 'home1')]},
@@ -42,32 +43,34 @@ def t(text, cls='t'):
 # 0초에 무슨 이야기인지 제목(REVIEW H3), 훅과 같이 3초
 TITLE = ("<div class='b' style='top:230px'><div class='h1'>The story of Joseph</div>"
          "<div class='sub'>Matthew 1:18–25</div></div>")
-HOOK = "<div class='hook'>His bride-to-be was pregnant.<br>He knew the baby<br>wasn’t his.</div>"
+HOOK = "<div class='hook'>Joseph was about<br>to get married.<br>Then his plans fell apart.</div>"
 texts = [
     {'t0': 0.0, 't1': 3.0, 'fi': 0, 'raw': True, 'html': TITLE},
     {'t0': 0.0, 't1': 3.0, 'fi': 0, 'pos': P.get('a', 'low'), 'html': HOOK},
-    {'t0': 2.95, 't1': 8.9, 'fi': 0.3, 'pos': P.get('b', 'low'),
+    {'t0': 2.95, 't1': 6.1, 'fi': 0.3, 'pos': P.get('b', 'low'),
      'html': t("Joseph, a carpenter in Nazareth,<br>was engaged to Mary.")},
-    {'t0': 9.2, 't1': 13.4, 'pos': P.get('c', 'low'),
-     'html': t("Joseph was a righteous man.<br>He didn’t want to shame her<br>in public.")},
-    {'t0': 13.6, 't1': 17.8, 'fi': 0.3, 'pos': P.get('c', 'low'),
-     'html': t("So he decided to call off<br>the marriage quietly.")},
-    {'t0': 18.2, 't1': 21.4, 'pos': P.get('d', 'low'),
+    {'t0': 6.05, 't1': 10.6, 'fi': 0.3, 'pos': P.get('c', 'low'),
+     'html': t("Before the wedding,<br>Mary was found pregnant<br>by the Holy Spirit.")},
+    {'t0': 10.8, 't1': 13.4, 'fi': 0.3, 'pos': P.get('c', 'low'),
+     'html': t("But Joseph didn’t know that yet.")},
+    {'t0': 13.6, 't1': 17.2, 'fi': 0.3, 'pos': P.get('c', 'low'),
+     'html': t("He was a righteous man.<br>He didn’t want to shame her,")},
+    {'t0': 17.4, 't1': 20.9, 'fi': 0.3, 'pos': P.get('c', 'low'),
+     'html': t("so he decided to call off<br>the marriage quietly.")},
+    {'t0': 21.2, 't1': 24.1, 'pos': P.get('d', 'low'),
      'html': t("Then, in a dream,<br>an angel came to him:")},
-    {'t0': 21.9, 't1': 25.2, 'fi': 0.3, 'pos': P.get('d', 'low'),
+    {'t0': 24.5, 't1': 28.0, 'fi': 0.3, 'pos': P.get('d', 'low'),
      'html': t("“…don’t be afraid<br>to take to yourself Mary<br>as your wife,")},
-    {'t0': 25.8, 't1': 29.4, 'fi': 0.3, 'pos': P.get('d', 'low'),
+    {'t0': 28.5, 't1': 32.7, 'fi': 0.3, 'pos': P.get('d', 'low'),
      'html': t("for that which is conceived<br>in her is of the Holy Spirit.”")},
-    {'t0': 29.9, 't1': 33.0, 'fi': 0.3, 'pos': P.get('d', 'low'),
-     'html': t("The baby wasn’t another man’s.<br>In him, God was coming<br>to be with them.")},
     {'t0': 33.2, 't1': 38.6, 'pos': P.get('e', 'low'),
      'html': t("When Joseph woke up,<br>he did what the angel<br>had told him.")},
-    {'t0': 39.2, 't1': 41.7, 'pos': P.get('f', 'low'),
-     'html': t("He took Mary home as his wife.")},
-    {'t0': 42.1, 't1': 45.1, 'fi': 0.3, 'pos': P.get('f', 'low'),
-     'html': t("Later, he named the baby Jesus —<br>the child a prophet had promised:")},
-    {'t0': 45.3, 't1': 50.9, 'fi': 0.4, 'pos': P.get('g', 'low'),
-     'html': "<div class='v'>“…They shall call his name Immanuel,” which is, being interpreted, “God with us.”</div>"
+    {'t0': 39.2, 't1': 42.9, 'pos': P.get('f', 'low'),
+     'html': t("He took Mary home as his wife,<br>and later named the baby Jesus.")},
+    {'t0': 43.1, 't1': 46.6, 'fi': 0.3, 'pos': P.get('f', 'low'),
+     'html': t("Matthew, who wrote it down,<br>said what this birth meant:")},
+    {'t0': 46.8, 't1': 50.9, 'fi': 0.4, 'pos': P.get('g', 'low'),
+     'html': "<div class='v'>“…God with us.”</div>"
              "<div class='r'>Matthew 1:23</div>"},
     {'t0': 50.9, 't1': 54.6, 'fi': 0.5, 'pos': P.get('g', 'low'),
      'html': t("Plans fell apart this year?<br>Don’t be afraid.")},
@@ -78,7 +81,7 @@ texts = [
 ]
 
 spec = {'out': str(W / 'reel-silent.mp4'), 'dur': DUR, 'bg': '#10141A',
-        'snaps': [0.5, 2.0, 4.5, 10.5, 15.0, 19.5, 23.0, 27.5, 31.0, 35.0, 42.0, 47.5, 53.0, 59.0],
+        'snaps': [0.5, 2.0, 4.5, 8.0, 12.0, 15.0, 19.0, 22.5, 26.0, 30.5, 35.0, 41.0, 44.5, 48.5, 53.0, 59.0],
         'shots': shots, 'texts': texts}
 (W / 'spec.json').write_text(json.dumps(spec, ensure_ascii=False, indent=1))
 x, y, w = CAM['cover']
