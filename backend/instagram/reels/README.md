@@ -163,6 +163,8 @@ AI 영상 모델(로컬 Wan 2.2 는 3.4초에 48분 — 사용자가 중단), �
     그때는 Android 에뮬레이터 `WithGod_Phone_26`(`-no-window`)으로 녹화한다 — `adb shell input tap`·`input text`(한 글자씩), 상태 막대는
     데모 모드(`am broadcast -a com.android.systemui.demo -e command clock -e hhmm 2348`), `screenrecord --size 1080x2410`, 끝나면 데모 모드 `exit`.
     본보기 `episodes/behind/build_app.py`(키보드가 비는 프레임 잘라 내기·타자 1.5배).
+    에뮬레이터에서 앱이 「인터넷 연결을 확인」만 띄우면 DNS 문제다 — `emulator -avd WithGod_Phone_26 -no-window -dns-server 8.8.8.8,1.1.1.1` 로 다시 띄운다(12/14).
+    `adb shell input text` 는 초당 11자로 너무 빨라 0.75배로 늘리고, Gboard 가 죽어 키보드 자리가 비면 같은 녹화의 키보드 그림을 덮는다(`episodes/first-christmas/build_app.py`).
     사용자가 그 세션에 답하고 있어도 예약 세션이면 시뮬레이터 도구는 "attended session" 이 아니라며 막힌다(12/7 Mia 4화). `idb_companion` 은
     깔려 있지만 클라이언트(fb-idb)가 없어 탭을 못 보낸다. 미국 시청자는 아이폰이 많아 iOS 화면이 더 낯익다 — 사람이 앉아 만드는 세션에서는 iOS 로 녹화한다.
     render.py 로 녹화를 읽으면 ffprobe 로 본 시각보다 1초쯤 늦게 나올 수 있다 — 스냅이 아니라 완성 영상에서 프레임을 뽑아 맞춘다.

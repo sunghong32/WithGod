@@ -152,6 +152,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/16 수 | Mia 5화 Her recipe(첫 성탄 상실) | R | Her recipe is on our table again. / If someone’s missing from yours, God isn’t. (바로 앞 금색 시편 34:18) | 오후 햇빛 부엌 식탁에 나란히 앉아 정면을 보고 웃는 Mia 와 엄마(두 사람 정면, 쿠키 접시) |
 | 12/14 월 | 요셉 — 계획이 다 무너졌을 때 | Q | Plans fell apart this year? Don’t be afraid. / God comes right into the middle of it — to be with you. (바로 앞 금색 마태복음 1:23) | 인물 얼굴 없는 맞잡은 두 손 클로즈업(톱밥 묻은 요셉의 손 + 마리아의 손), 한낮 마당 |
 | 12/11 금 | 성 패트릭의 흉갑 기도(옛 기도문) | S | He spent the rest of his life in Ireland — with Christ before him, and behind him. (바로 앞 금색 이사야 52:12) | 집 안에서 본 초가 돌집 문간 — 들어서는 패트릭과 화롯가에서 올려다보는 가족, 불빛 + 문밖 낮빛 |
 | 12/9 수 | Mia 4화 $38 | A | Give God tomorrow’s math. Write down just today. | 눈 덮인 건물 계단에 앉아 통화하며 말하는 Mia, 얼굴 3/4, 맑은 낮 |
