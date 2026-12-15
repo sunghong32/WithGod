@@ -63,6 +63,14 @@ class CaptionTest(unittest.TestCase):
             caption = build_caption(verse_text="Rest.", ref="Psalm 4:8", note=note, topic="#rest")
             self.assertTrue(find_caption_problems(caption), note)
 
+    def test_dash_inside_scripture_quote_is_allowed(self):
+        # WEB 원문의 줄표(고전 13:13)는 그대로 — 줄표 검사는 풀이·안내 줄만
+        verse = "But now faith, hope, and love remain—these three. The greatest of these is love."
+        caption = build_caption(verse_text=verse, ref="1 Corinthians 13:13", note="Love lasts.", topic="#love")
+        self.assertEqual(find_caption_problems(caption), [])
+        caption = build_caption(verse_text=verse, ref="1 Corinthians 13:13", note="Love — lasts.", topic="#love")
+        self.assertIn("긴 줄표(—)", find_caption_problems(caption))
+
     def test_post_needs_a_note(self):
         e = {"text": "Rest.", "display_ref": "Psalm 4:8", "note": "", "topic": "#rest", "alt_text": "a"}
         self.assertIn("풀이 없음", find_post_problems(e))
@@ -534,7 +542,7 @@ class PostCheckTest(unittest.TestCase):
         res = self.check()
         self.assertEqual((res.status, res.verse_id, res.runway), ("posted", other, 3))
         self.assertIn("대신 올라감", res.notice)
-        self.assertIn("카드 준비 11/14 까지(3일) — 다음 묶음 만들 때", res.notice)
+        self.assertIn("카드 준비 11/14 까지(3일) — 자동 준비 확인 필요", res.notice)
 
     def test_missing(self):
         self.media = [self.item("2026-11-12T20:00:00+0000", "Story.", "VIDEO", "REELS"),
@@ -628,6 +636,40 @@ class CopyDataTest(unittest.TestCase):
         self.assertEqual(sorted(set(copies) - ids), [])
         bad = {vid: c for vid, c in copies.items() if set(c) != {"topic"} or c["topic"] not in TOPIC_PAIRS}
         self.assertEqual(bad, {})
+
+
+class RunwayPlanTest(unittest.TestCase):
+    """scripts/ig_dv_runway.py — 카드가 바닥나기 전에 다음 묶음(예약 작업 withgod-ig-dv-prepare, 12/15)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+
+        path = Path(__file__).resolve().parent.parent / "scripts" / "ig_dv_runway.py"
+        spec = importlib.util.spec_from_file_location("ig_dv_runway", path)
+        cls.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.mod)
+        cls.real = json.loads(MANIFEST.read_text(encoding="utf-8"))
+
+    def _manifest(self, start: date, days: int) -> dict:
+        keep = {app_verse_for(start + timedelta(days=k)).verse_id for k in range(days)}
+        posts = {vid: e for vid, e in self.real["posts"].items() if vid in keep}
+        self.assertEqual(len(posts), len(keep))  # 12/15~12/24 는 레포 매니페스트에 있다
+        return {"posts": posts}
+
+    def test_enough_cards_is_quiet(self):
+        p = self.mod.plan(date(2026, 12, 15), self._manifest(date(2026, 12, 15), 10), {}, min_days=7, batch_days=7)
+        self.assertEqual((p["runway"], p["until"], p["due"]), (10, "2026-12-24", False))
+
+    def test_low_runway_lists_next_verses_including_feast_days(self):
+        p = self.mod.plan(date(2026, 12, 15), self._manifest(date(2026, 12, 15), 10), {"rom-13-10": {}},
+                          min_days=21, batch_days=7)
+        self.assertTrue(p["due"])
+        self.assertEqual(p["needs"][0], {"date": "2026-12-25", "verse_id": "luk-2-14", "has_topic": False})  # 성탄절
+        ids = [n["verse_id"] for n in p["needs"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertIn("jer-29-11", ids)  # 새해 고정 말씀
+        self.assertTrue(next(n for n in p["needs"] if n["verse_id"] == "rom-13-10")["has_topic"])
 
 
 class PageSlideTest(unittest.TestCase):
