@@ -53,12 +53,18 @@ _RE_SELF_HARM = re.compile(
 )
 
 
+# 캡션 첫 블록의 말씀 인용 “…” (build_caption 이 맨 앞에 둔다).
+_RE_VERSE_QUOTE = re.compile(r"\A“[^”]*”")
+
+
 def find_caption_problems(caption: str) -> list[str]:
     """완성된 캡션 전체 검사 — 길이·줄표·광고·자해 표현·해시태그 수."""
     problems = []
     if len(caption) > CAPTION_MAX:
         problems.append(f"캡션 {len(caption)}자 > {CAPTION_MAX}")
-    if "—" in caption:
+    # 줄표는 우리가 쓴 글(풀이·안내 줄)에서만 막는다 — 첫 줄의 성경 본문 인용(WEB 원문, 예: 고전 13:13
+    # "love remain—these three")은 고치지 않는다(12/15 전체 376절을 준비하다 걸림).
+    if "—" in _RE_VERSE_QUOTE.sub("", caption, count=1):
         problems.append("긴 줄표(—)")
     for name, rx in (("광고 문구", _RE_ADS), ("자해·자살", _RE_SELF_HARM)):
         m = rx.search(caption)

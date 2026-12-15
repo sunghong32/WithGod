@@ -44,7 +44,8 @@ from instagram.selection import app_verse_for  # noqa: E402
 
 SECRET = Path(os.environ.get("WITHGOD_REPO", Path.home() / "WithGod")) / "backend/secrets/instagram.json"
 KST = ZoneInfo("Asia/Seoul")
-RUNWAY_WARN = 7       # 카드가 이보다 적게 남으면 다음 묶음(카피 2주치)을 만들 때 — 서버 알림에 붙던 기준 그대로
+RUNWAY_WARN = 14      # 이보다 적게 남았으면 자동 준비(예약 작업 withgod-ig-dv-prepare, 21일 아래면 만든다)가
+                      # 두 번 넘게 못 돈 것 — 사람이 볼 일(12/15, 12/12~14 에 카드가 바닥나 게시가 비었다)
 EARLY_GRACE = timedelta(hours=1)    # 손으로 조금 일찍 올린 것도 그날 몫으로 본다
 POSTING_GRACE = timedelta(minutes=20)   # 07:00 ET 뒤 이만큼은 아직 올리는 중일 수 있다
 FEED_TYPES = ("CAROUSEL_ALBUM", "IMAGE")
@@ -150,7 +151,7 @@ def check(client: InstagramClient, manifest: dict, day: date, now: datetime) -> 
         notice += f" · ⚠️ 앱 말씀({_label(all_posts[expected]) if expected in all_posts else expected}) 대신 올라감"
         details.append("앱 말씀 카드가 서버 매니페스트에 없어 대신 올렸다 — 서버 git pull·매니페스트 확인")
     if left < RUNWAY_WARN:
-        notice += f" · ⚠️ {ready} — 다음 묶음 만들 때"
+        notice += f" · ⚠️ {ready} — 자동 준비 확인 필요"
     return Result("posted", day, notice, details, permalink=link, verse_id=vid, expected=expected, runway=left)
 
 
