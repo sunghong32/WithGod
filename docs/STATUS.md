@@ -73,8 +73,8 @@ Play vc28 production·alpha·internal `completed`. **1.6.1(#69 iOS 위젯 현지
       운영 서버 `with-god-ig-post.timer`(07:00 America/New_York) → `python -m instagram.daily_post`, 설정 `/etc/with-god-ig.env`, 기록 `/var/lib/with-god-ig/`.
       **알림(12/1 사용자 결정): 텔레그램은 게시 실패만, 게시 완료는 Claude 앱 알림** — 이 맥 예약 작업 `withgod-ig-post-check`(매일 21:30 KST)이
       `instagram.post_check`(전용 클론 `~/.local/share/withgod-ig-post-check/repo`)로 계정 최근 게시물(Graph API)을 보고 한 줄 푸시. 지난 날 다시 올리기는 `--date YYYY-MM-DD --force`,
-      손으로 확인만 할 땐 `--no-telegram --print`. **카피는 말씀마다 주제 태그(`topic`) 하나뿐**(`backend/instagram/copy_en.json`, `caption.TOPIC_PAIRS` 안에서) — **지금 2027-02-14 까지 준비**(12/15 PR #109 — 12/11 준비분이 바닥나 12/12~14 게시 실패, post_check 🚨 알림은 갔음),
-      알림에 「다음 묶음 만들 때」가 붙으면 다음 말씀들의 topic 을 넣고 `scripts/build_ig_daily_posts.py --upload` → 커밋·서버 배포. 요령은 메모리 `instagram-account`
+      손으로 확인만 할 땐 `--no-telegram --print`. **카피는 말씀마다 주제 태그(`topic`) 하나뿐**(`backend/instagram/copy_en.json`, `caption.TOPIC_PAIRS` 안에서) — 지금 2/14 까지 준비. **다음 묶음은 자동, 몇 주치씩**(12/15 사용자 결정 — 12/12~14 대림절에 준비분이 바닥나 게시가 비었다. 한 번에 다 만들지 않는다):
+      맥 예약 작업 `withgod-ig-dv-prepare`(월·목 14:00)가 `scripts/ig_dv_runway.py status` 로 21일 아래면 다음 28일 말씀의 topic 을 골라 빌드·S3·PR 병합·서버 pull·dry-run(PR #110, 워크트리·venv `~/.local/share/withgod-ig-dv-prep/`). 21:30 확인의 「자동 준비 확인 필요」(14일 아래) = 그 작업이 못 돈 것
 - [ ] **인스타 댓글 답글(12/2, 사용자 결정 「섞어서」)** — 같은 21:30 예약 작업이 `instagram.comments scan` 으로 새 댓글을 보고 `backend/instagram/COMMENTS.md` 대로 공감·칭찬은 자동 답글, 기도 부탁·힘든 사연·비판·질문은 초안 → 「올려」 승인, 스팸은 숨김. 기록 `~/.local/share/withgod-ig-comments/state.json`. 답글 지적은 COMMENTS.md 에 먼저 적는다
 - [ ] **인스타 릴스 월·수·금 19:00 ET(한국 다음 날 09:00, 서머타임엔 08:00) — 큐 + 이 맥 launchd(11/17~).** 월 성경 인물 이야기 · 수 앱 시연(시리즈 「Mia」, `mia.py`) ·
       금 번갈아(그 시절 생활 → 성화 읽기 → 찬송가 이야기 → 오래된 기도문), 대림절(11/29~12/24) 특집 · 오늘의 말씀 재탕 없음(사용자 결정 11/13).
