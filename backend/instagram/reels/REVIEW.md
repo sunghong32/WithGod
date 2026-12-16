@@ -157,6 +157,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/18 금 | 찬송가 Silent Night(굶주린 해의 시) | V | (금색) “The light shines in the darkness, and the darkness hasn’t overcome it.” John 1:5 — 앞줄 “God didn’t wait for better times then. If your year has been dark:” | 인물 얼굴 없는 넓은 풍경 — 맑은 한낮 눈 덮인 강가 마을, 작은 예배당으로 걸어가는 아이들 뒷모습 |
 | 12/16 수 | Mia 5화 Her recipe(첫 성탄 상실) | R | Her recipe is on our table again. / If someone’s missing from yours, God isn’t. (바로 앞 금색 시편 34:18) | 오후 햇빛 부엌 식탁에 나란히 앉아 정면을 보고 웃는 Mia 와 엄마(두 사람 정면, 쿠키 접시) |
 | 12/14 월 | 요셉 — 계획이 다 무너졌을 때 | Q | Plans fell apart this year? Don’t be afraid. / God comes right into the middle of it — to be with you. (바로 앞 금색 마태복음 1:23 “…God with us.”) | 인물 얼굴 없는 맞잡은 두 손 클로즈업(톱밥 묻은 요셉의 손 + 마리아의 손), 한낮 마당 |
 | 12/11 금 | 성 패트릭의 흉갑 기도(옛 기도문) | S | He spent the rest of his life in Ireland — with Christ before him, and behind him. (바로 앞 금색 이사야 52:12) | 집 안에서 본 초가 돌집 문간 — 들어서는 패트릭과 화롯가에서 올려다보는 가족, 불빛 + 문밖 낮빛 |
