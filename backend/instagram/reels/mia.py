@@ -6,7 +6,7 @@
     import mia
     mia.generate({"a_ceiling": "...장면..."}, out_dir, ["a_ceiling"])   # 세로 1088×1936, 시드 1·2
 
-장면 프롬프트에는 {MIA}·{ROOM} 을 넣어 인물과 방을 매주 같게 묘사한다. 앱 화면은 그리지 않는다
+장면 프롬프트에는 {MIA}·{ROOM} 을 넣어 인물과 방을 매주 같게 묘사한다(가족이 나오면 {FAMILY} 도). 앱 화면은 그리지 않는다
 (휴대폰 화면은 보는 사람 반대쪽) — 실제 앱을 시뮬레이터에서 녹화해 끼운다. 이 모델은 negative 프롬프트를
 무시하므로(가이던스 증류) 피할 것은 장면 프롬프트에 직접 적는다.
 """
@@ -18,8 +18,12 @@ import gen_ig_art as g  # noqa: E402
 
 STYLE = ("Still from a modern 3D animated feature film, stylized CGI characters with soft rounded features, "
          "cozy cinematic lighting, shallow depth of field.")
-MIA = ("Mia, a young woman in her late twenties with curly dark brown hair tied in a messy bun, round tortoiseshell "
+# Mia 는 흑인 — 1화 모습(사용자 12/17). 피부색을 안 적었더니 모델이 장마다 골라 2화부터 밝아졌다. 장면 프롬프트에서 외모를 바꾸지 않는다.
+MIA = ("Mia, a young Black woman in her late twenties with warm medium-brown skin, a soft round face, and tightly "
+       "coiled dark brown curly hair tied in a big messy bun with loose curls around her face, round tortoiseshell "
        "glasses, wearing an oversized mustard-yellow hoodie")
+# 가족·친척(엄마 등)에 붙인다 — 같은 피부색이어야 가족으로 보인다(5화 엄마가 동양인처럼 그려짐, 12/17).
+FAMILY = "who is Black like Mia, with the same warm medium-brown skin and soft round face"
 ROOM = ("a small cozy city apartment bedroom, a window with blinds and blurry city lights outside, a wooden nightstand "
         "with a green-striped mug and a small potted plant, a rumpled blue blanket")
 SIZE = (1088, 1936)  # 세로 그대로(9:16, 16의 배수) — 가로 그림을 잘라 쓰면 인물이 답답하게 잘린다

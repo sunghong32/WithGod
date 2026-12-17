@@ -137,6 +137,10 @@
 - **F-Mia** 광고처럼 보이면 FAIL: 떠 있는 휴대폰 카드, 스티커식 큰 문구, 기능 설명("It found a verse for that"), 신나는 음악.
   자막은 Mia 의 속마음만, 앱 이름은 이야기 속 한 번 "the WithGod app". 월요일 인물 이야기와 화풍·음악이 달라야.
   장면 위 시각 표시(`.stamp` 「9:14 P.M.」)가 있으면 FAIL(12/7) — 표지의 시리즈 이름에만 쓴다.
+  **Mia 는 흑인 — 1화 모습 그대로**(사용자 12/17: 1화는 흑인이었는데 2화부터 피부가 밝아졌고, 5화 엄마는 동양인처럼 보여 놀람).
+  외모는 [mia.py](mia.py) 의 `MIA`(피부색·얼굴·머리결까지)만 쓰고 장면 프롬프트에서 피부·얼굴을 따로 적지 않는다. 가족·친척은
+  `FAMILY`(같은 피부색·이목구비)를 붙인다 — 이 모델은 피부색을 안 적으면 장마다 다르게 고른다. 그림을 고를 때 1화 첫 장면과 얼굴을
+  나란히 놓고 피부색·곱슬이 다르면 그 시드를 버린다(V3).
 - **F-인물** 인물 색이 성화 관습과 겹치지 않게(파란 머릿수건 + 흰 옷 = 성모로 읽힘). 예수님은 AI 로 그리지 않고 PD 성화.
   **천사처럼 이야기의 사건인 존재는 그림에 보이게 그린다**(사용자 12/1 사가랴 "누가 이거 보고 천사가 내려왔다고 생각할 수 있나"):
   화면 밖 빛으로만 두면 아무도 모른다. 빛줄기가 얼굴(코·입·눈)에 닿아 거기서 나가는 것처럼 보이는 구도는 FAIL.
@@ -161,6 +165,7 @@
 ### 화면 (렌더링 뒤 스냅 묶음으로)
 - **V1** 자막이 얼굴·중요한 디테일·액자 가장자리를 가리지 않는다. 클로즈업이 말하는 디테일 한가운데에 있다.
 - **V2** 금색 카드는 한 장(T1). 끝 화면에 `@withgod.app · find your verse, link in bio`.
+- **V3** 시리즈 인물이 지난 편과 같은 사람으로 보인다 — Mia 는 1화 모습(흑인, 갈색 피부, 촘촘한 곱슬), 가족은 같은 피부색(F-Mia).
 
 ## 최근 마무리 (M6 — 편을 큐에 넣으면 맨 위에 한 줄 더한다)
 
@@ -169,7 +174,7 @@
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
 | 12/18 금 | 찬송가 Silent Night(굶주린 해의 시) | V | (금색) “The light shines in the darkness, and the darkness hasn’t overcome it.” John 1:5 — 앞줄 “God didn’t wait for better times then. If your year has been dark:” | 인물 얼굴 없는 넓은 풍경 — 맑은 한낮 눈 덮인 강가 마을, 작은 예배당으로 걸어가는 아이들 뒷모습 |
-| 12/16 수 | Mia 5화 Her recipe(첫 성탄 상실) | R | Her recipe is on our table again. / If someone’s missing from yours, God isn’t. (바로 앞 금색 시편 34:18) | 오후 햇빛 부엌 식탁에 나란히 앉아 정면을 보고 웃는 Mia 와 엄마(두 사람 정면, 쿠키 접시) |
+| 12/16 수 | Mia 5화 Her recipe(첫 성탄 상실) | R | Her recipe is on our table again. / If someone’s missing from yours, God isn’t. (바로 앞 금색 시편 34:18) | 오후 햇빛 부엌 식탁에 나란히 앉아 서로 보며 웃는 Mia 와 엄마(두 사람 앞모습, 쿠키 접시 — 12/17 그림 다시) |
 | 12/14 월 | 요셉 — 계획이 다 무너졌을 때 | R | Joseph’s plans fell apart. God’s promise came true. / In Jesus, God came to be with us. (바로 앞 금색 마태복음 1:23 “…God with us.” — 12/17 고침, 옛 끝은 Q “Plans fell apart this year? …” — M6 은 M4 예외) | 인물 얼굴 없는 맞잡은 두 손 클로즈업(톱밥 묻은 요셉의 손 + 마리아의 손), 한낮 마당 |
 | 12/11 금 | 성 패트릭의 흉갑 기도(옛 기도문) | S | He spent the rest of his life in Ireland — with Christ before him, and behind him. (바로 앞 금색 이사야 52:12) | 집 안에서 본 초가 돌집 문간 — 들어서는 패트릭과 화롯가에서 올려다보는 가족, 불빛 + 문밖 낮빛 |
 | 12/9 수 | Mia 4화 $38 | A | Give God tomorrow’s math. Write down just today. | 눈 덮인 건물 계단에 앉아 통화하며 말하는 Mia, 얼굴 3/4, 맑은 낮 |
@@ -210,3 +215,4 @@
 | 12/7 | Mia 4화 $38 | 왼쪽 상단에 시간은 왜 표시되나(9:14 P.M. 등) → 빼고 다시 | F-Mia, README 「앱 시연」 |
 | 12/14 | 요셉(검토 4회 통과작) | 첫 문장 "그 아이가 자기 아이가 아니다"가 예수를 안 좋게 보이게 한다 / 임마누엘은 설명을 들어도 이해가 안 간다 → 훅을 "계획이 무너졌다"로, 성령 잉태를 본문 순서대로 앞에, 금색은 "…God with us." 만 | H2 M3 |
 | 12/17 | 요셉(큐, 승인 전) | 앞 내용은 좋은데 끝 "Plans fell apart this year? Don’t be afraid. God comes right into the middle of it"이 어거지로 이어진다 / 성경에서 말하고자 하는 걸 그대로 전달하면 된다 — 걱정 때문에 내용을 조작하지 말 것("기도하면 이루어진다 식 약속 금지"는 너무 경직, 성경이 그렇게 말하면 그대로) | M4 M5 M6, 검토자에게 줄 말 (4) |
+| 12/17 | Mia 5화(큐, 승인 전) | Mia 가 1화엔 흑인이었는데 점점 피부색이 바뀐다 / 엄마가 너무 동양인이라 놀랐다 → Mia 는 1화처럼 흑인으로 고정, 5화 그림 다시 | F-Mia, V3, mia.py `MIA`·`FAMILY` |
