@@ -4,6 +4,8 @@
 자막 위치(top/low)는 cams.json 의 "pos" — 얼굴이 아래쪽이면 top. 금색은 마태복음 1:23 하나뿐(REVIEW T1), 천사의 말(1:20)은 흰 자막에 장절 없이.
 그림 컷은 compose.py 의 마디 머리(3.0초 간격)에 맞춘다 — 작업장 3.0 · 임신 소식·결심 6.0 · 꿈 21.0 · 아침 33.0("Light") · 집 39.0 · 손 45.0.
 12/14 사용자 지적으로 다시 씀: 훅은 무너진 계획으로("아이가 자기 아이가 아니다" 금지), 성령 잉태는 마태복음 순서대로 앞에, 금색은 "…God with us." 만(임마누엘 X).
+12/17 사용자 지적으로 끝만 다시 씀: "Plans fell apart this year? Don’t be afraid. God comes right into the middle of it" 이 억지 연결 →
+마태가 직접 밝힌 뜻(1:22–23 "all this has happened that it might be fulfilled…")으로 — 계획은 무너졌지만 약속은 이루어졌다, 예수 안에서 하나님이 우리와 함께.
 """
 import json
 import sys
@@ -67,21 +69,21 @@ texts = [
      'html': t("When Joseph woke up,<br>he did what the angel<br>had told him.")},
     {'t0': 39.2, 't1': 42.9, 'pos': P.get('f', 'low'),
      'html': t("He took Mary home as his wife,<br>and later named the baby Jesus.")},
-    {'t0': 43.1, 't1': 46.6, 'fi': 0.3, 'pos': P.get('f', 'low'),
-     'html': t("Matthew, who wrote it down,<br>said what this birth meant:")},
-    {'t0': 46.8, 't1': 50.9, 'fi': 0.4, 'pos': P.get('g', 'low'),
+    {'t0': 43.1, 't1': 47.5, 'fi': 0.3, 'pos': P.get('f', 'low'),
+     'html': t("Matthew, who wrote it down,<br>says all this fulfilled what<br>God had promised long before:")},
+    {'t0': 47.7, 't1': 52.0, 'fi': 0.4, 'pos': P.get('g', 'low'),
      'html': "<div class='v'>“…God with us.”</div>"
              "<div class='r'>Matthew 1:23</div>"},
-    {'t0': 50.9, 't1': 54.6, 'fi': 0.5, 'pos': P.get('g', 'low'),
-     'html': t("Plans fell apart this year?<br>Don’t be afraid.")},
-    {'t0': 54.55, 't1': DUR + 0.4, 'fi': 0.3, 'pos': P.get('g', 'low'),
-     'html': t("God comes right into<br>the middle of it —<br>to be with you.")},
-    {'t0': 50.9, 't1': DUR + 0.4, 'raw': True,
+    {'t0': 52.0, 't1': 55.9, 'fi': 0.5, 'pos': P.get('g', 'low'),
+     'html': t("Joseph’s plans fell apart.<br>God’s promise came true.")},
+    {'t0': 55.85, 't1': DUR + 0.4, 'fi': 0.3, 'pos': P.get('g', 'low'),
+     'html': t("In Jesus,<br>God came to be with us.")},
+    {'t0': 52.0, 't1': DUR + 0.4, 'raw': True,
      'html': f"<div class='hd' style='{CAM.get('hd', 'bottom:300px')}'>@withgod.app · find your verse, link in bio</div>"},
 ]
 
 spec = {'out': str(W / 'reel-silent.mp4'), 'dur': DUR, 'bg': '#10141A',
-        'snaps': [0.5, 2.0, 4.5, 8.0, 12.0, 15.0, 19.0, 22.5, 26.0, 30.5, 35.0, 41.0, 44.5, 48.5, 53.0, 59.0],
+        'snaps': [0.5, 2.0, 4.5, 8.0, 12.0, 15.0, 19.0, 22.5, 26.0, 30.5, 35.0, 41.0, 45.5, 50.0, 54.0, 58.5],
         'shots': shots, 'texts': texts}
 (W / 'spec.json').write_text(json.dumps(spec, ensure_ascii=False, indent=1))
 x, y, w = CAM['cover']

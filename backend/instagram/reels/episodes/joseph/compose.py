@@ -5,7 +5,7 @@
 Open Hymnal Project 의 ABC(OpenHymnal2026.11.abc, X:76)를 성부마다 읽어 stlouis.json 으로 옮겼다(기억으로 쓰지 않음).
 바장조, 4/4, 줄마다 못갖춘마디 1박, 한 줄 = 16박(못갖춘마디 1 + 3마디 + 끝음 3박).
 왜 이 곡: 대림절·성탄 찬송이고, 1절 끝 "The hopes and fears of all the years are met in thee tonight" — 두려움과 무너진 계획이
-그 아기 안에서 만난다(요셉의 메시지 "두려워하지 말라", "하나님이 우리와 함께"). 3줄 "Yet in thy dark streets shineth the everlasting Light" 의
+그 아기 안에서 만난다(마태가 밝힌 뜻 "하나님이 우리와 함께", 1:22–23 — 12/17 메시지 고침). 3줄 "Yet in thy dark streets shineth the everlasting Light" 의
 "everlasting" 에서 선율이 온전히 돌아오고(30.0초) "Light" 마디(33.0초)에 그림이 밤 → 아침으로 밝아진다. 장조라 F-음악 「성스럽되 어둡지 않게」를 지키기 쉽다
 (밤 장면만 선율을 빼서 가라앉히고, 낮은 옥타브로 내리지 않음).
 
