@@ -176,6 +176,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/21 월 | 목자들(누가복음 2:8–20) | Q | Think this news isn’t for people like you? / God sent it first to men at work in a field, in the middle of the night. (바로 앞 금색 누가복음 2:10) | 해 뜨는 들판 흙길을 정면으로 걸어오는 두 목자 — 젊은 목자가 한 손을 높이 흔들며 웃음, 양 떼, 아침 해 |
 | 12/18 금 | 찬송가 Silent Night(굶주린 해의 시) | V | (금색) “The light shines in the darkness, and the darkness hasn’t overcome it.” John 1:5 — 앞줄 “God didn’t wait for better times then. If your year has been dark:” | 인물 얼굴 없는 넓은 풍경 — 맑은 한낮 눈 덮인 강가 마을, 작은 예배당으로 걸어가는 아이들 뒷모습 |
 | 12/16 수 | Mia 5화 Her recipe(첫 성탄 상실) | R | Her recipe is on our table again. / If someone’s missing from yours, God isn’t. (바로 앞 금색 시편 34:18) | 오후 햇빛 부엌 식탁에 나란히 앉아 서로 보며 웃는 Mia 와 엄마(두 사람 앞모습, 쿠키 접시 — 12/17 그림 다시) |
 | 12/14 월 | 요셉 — 계획이 다 무너졌을 때 | R | Joseph’s plans fell apart. God’s promise came true. / In Jesus, God came to be with us. (바로 앞 금색 마태복음 1:23 “…God with us.” — 12/17 고침, 옛 끝은 Q “Plans fell apart this year? …” — M6 은 M4 예외) | 인물 얼굴 없는 맞잡은 두 손 클로즈업(톱밥 묻은 요셉의 손 + 마리아의 손), 한낮 마당 |
