@@ -176,6 +176,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/25 금 | 코레조 〈거룩한 밤〉(성탄 성화) | S | Jesus was born at night, for people in the dark. / He was born for you, too. (바로 앞 금색 이사야 9:2) | 성화 클로즈업 — 짚 위의 빛나는 아기를 안고 내려다보며 웃는 마리아 |
 | 12/23 수 | Mia 6화 Dinner for one(외로운 성탄) | A | She made coffee. We talked until noon. / Tell God you’re lonely. Then knock on one door. (바로 앞 금색 시편 68:6) | 인물 없는 정오 복도 — Mia네 문간에서 본 마주 열린 두 집 문, 멀리 할머니네 식탁·작은 트리 |
 | 12/21 월 | 목자들(누가복음 2:8–20) | Q | Think this news isn’t for people like you? / God sent it first to men at work in a field, in the middle of the night. (바로 앞 금색 누가복음 2:10) | 해 뜨는 들판 흙길을 정면으로 걸어오는 두 목자 — 젊은 목자가 한 손을 높이 흔들며 웃음, 양 떼, 아침 해 |
 | 12/18 금 | 찬송가 Silent Night(굶주린 해의 시) | V | (금색) “The light shines in the darkness, and the darkness hasn’t overcome it.” John 1:5 — 앞줄 “God didn’t wait for better times then. If your year has been dark:” | 인물 얼굴 없는 넓은 풍경 — 맑은 한낮 눈 덮인 강가 마을, 작은 예배당으로 걸어가는 아이들 뒷모습 |
