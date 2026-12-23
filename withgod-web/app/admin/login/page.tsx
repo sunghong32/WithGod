@@ -1,10 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const passwordRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -24,6 +22,7 @@ export default function AdminLoginPage() {
 
     setPending(true);
     setError("");
+    let navigating = false;
 
     try {
       const response = await fetch("/api/admin/login", {
@@ -48,12 +47,19 @@ export default function AdminLoginPage() {
         return;
       }
 
-      router.replace("/admin");
-      router.refresh();
+      // 클라이언트 라우터(router.replace)로 가면 안 된다. 로그인 전에 홈의
+      // 「어드민」 링크 등이 /admin 을 미리 받아 두면, 그때 미들웨어가 준
+      // 「/admin/login 으로 리다이렉트」가 라우터 캐시에 남는다. 쿠키가 생긴 뒤에도
+      // 라우터는 그 캐시를 그대로 써서 로그인 화면에 머물고, 새로고침으로 캐시가
+      // 비워져야 두 번째 시도에 들어가졌다. 전체 페이지 이동은 캐시를 거치지 않고
+      // 새 쿠키로 미들웨어를 다시 통과한다.
+      navigating = true;
+      window.location.replace("/admin");
     } catch {
       setError("로그인에 실패했습니다. 잠시 후 다시 시도해주세요.");
     } finally {
-      setPending(false);
+      // 페이지가 바뀌는 동안 버튼이 다시 「로그인」으로 돌아가 두 번 누르지 않게.
+      if (!navigating) setPending(false);
     }
   };
 

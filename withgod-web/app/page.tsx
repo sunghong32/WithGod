@@ -11,8 +11,11 @@ export default function Home() {
       <p className="text-sm text-zinc-500 dark:text-zinc-400">
         매일의 말씀을 전하는 앱
       </p>
+      {/* 로그인 전에 미리 받으면 「로그인 화면으로 리다이렉트」가 라우터 캐시에
+          남는다 — 어드민은 매번 미들웨어를 새로 거치게 미리 받지 않는다. */}
       <Link
         href="/admin"
+        prefetch={false}
         className="mt-2 text-sm text-zinc-500 underline underline-offset-4 dark:text-zinc-400"
       >
         어드민
