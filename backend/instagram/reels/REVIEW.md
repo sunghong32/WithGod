@@ -176,6 +176,7 @@
 
 | 슬롯(ET) | 편 | 틀 | 마지막 문장 | 마지막 그림 |
 |---|---|---|---|---|
+| 12/28 월 | 룻 — 다 잃고 새로 시작할 때 | R | Ruth gave up her home. God gave her a new one. (금색 룻기 2:20 은 앞 장면) | 한낮 돌집 마당 — 나오미가 아기를 머리 위로 높이 들어 올리고 룻·보아스가 올려다보며 웃음(전신, 세로 그림) |
 | 12/25 금 | 코레조 〈거룩한 밤〉(성탄 성화) | S | Jesus was born at night, for people in the dark. / He was born for you, too. (바로 앞 금색 이사야 9:2) | 성화 클로즈업 — 짚 위의 빛나는 아기를 안고 내려다보며 웃는 마리아 |
 | 12/23 수 | Mia 6화 Dinner for one(외로운 성탄) | A | She made coffee. We talked until noon. / Tell God you’re lonely. Then knock on one door. (바로 앞 금색 시편 68:6) | 인물 없는 정오 복도 — Mia네 문간에서 본 마주 열린 두 집 문, 멀리 할머니네 식탁·작은 트리 |
 | 12/21 월 | 목자들(누가복음 2:8–20) | Q | Think this news isn’t for people like you? / God sent it first to men at work in a field, in the middle of the night. (바로 앞 금색 누가복음 2:10) | 해 뜨는 들판 흙길을 정면으로 걸어오는 두 목자 — 젊은 목자가 한 손을 높이 흔들며 웃음, 양 떼, 아침 해 |
